@@ -1,0 +1,22 @@
+# Never commit key material
+*.key
+*.mnemonic
+*mnemonic*
+*.pem
+*.info
+.env
+.env.*
+gnokey-home/
+**/gnokey-home/
+keys/
+**/keys/
+*.db
+data/
+# Build output from deploy.ps1
+build/
+# Editor/OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+deps/

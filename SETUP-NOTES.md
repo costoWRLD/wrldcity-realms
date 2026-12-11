@@ -1,0 +1,93 @@
+# Native Gno toolchain on Windows: how it was set up (2026-12-11)
+
+Machine: Windows 11 Pro build 26300, PowerShell 5.1. No WSL, Docker, Make or system-wide installs.
+Gno source: github.com/gnolang/gno @ a9d308e (2026-12-10). Go: portable go1.26.12 zip (SHA-256 verified).
+
+## Every new PowerShell window
+
+```powershell
+. C:\dev\gno-setup\env.ps1
+```
+
+That sets GOROOT/GOPATH/caches inside this folder, GOTOOLCHAIN=local, CGO_ENABLED=0, GNOROOT,
+and puts `go\bin` and `gopath\bin` on PATH for that window only.
+
+## Rebuild the tools (replaces `make install.gno/.gnokey/.gnodev`; Make is not needed)
+
+```powershell
+. C:\dev\gno-setup\env.ps1
+cd C:\dev\gno-setup\gno; git pull; $v = git describe --tags --always
+cd gnovm;   go install -ldflags "-X github.com/gnolang/gno/tm2/pkg/version.Version=$v -X github.com/gnolang/gno/gnovm/pkg/gnoenv._GNOROOT=C:/dev/gno-setup/gno" ./cmd/gno
+cd ..\gno.land; go install -trimpath -ldflags "-X github.com/gnolang/gno/tm2/pkg/version.Version=$v" ./cmd/gnokey
+cd ..\contribs\gnodev; go install -ldflags "-X github.com/gnolang/gno/gnovm/pkg/gnoenv._GNOROOT=C:/dev/gno-setup/gno" .
+```
+
+## Daily realm work (from the realm folder, e.g. C:\dev\gno-setup\hello)
+
+```powershell
+gno fmt -w .
+gno lint .
+gno test -v .
+gnodev local          # then open http://localhost:8888/r/dev/hello ; Ctrl+C to stop
+```
+
+Use `.` rather than `./...`: on this setup `./...` prints a long harmless warning listing packages
+in the sibling `gno` folder. It still only tests your package.
+
+## Send a real transaction to the local chain (verified: Increment -> Count: 1)
+
+One-time: a throwaway test key with an EMPTY password, stored unencrypted in
+C:\dev\gno-setup\gnokey-home. `-nobackup` means its mnemonic is never printed.
+Only ever use it on local gnodev.
+
+```powershell
+. C:\dev\gno-setup\env.ps1
+"`n`n" | gnokey add devkey -home C:\dev\gno-setup\gnokey-home -insecure-password-stdin -nobackup
+```
+
+Each session (window 1): start gnodev with that key funded with test tokens:
+
+```powershell
+cd C:\dev\gno-setup\hello
+gnodev local -home C:\dev\gno-setup\gnokey-home -add-account devkey=10000000000ugnot
+```
+
+Window 2: call a function:
+
+```powershell
+. C:\dev\gno-setup\env.ps1
+"`n" | gnokey maketx call -pkgpath gno.land/r/dev/hello -func Increment -gas-fee 1000000ugnot -gas-wanted 5000000 -broadcast -chainid dev -remote 127.0.0.1:26657 -home C:\dev\gno-setup\gnokey-home -insecure-password-stdin devkey
+```
+
+gnodev keeps its chain in memory: stopping it resets the counter to 0.
+
+## Notes
+- gnodev prints a throwaway dev account mnemonic on start. Don't redirect its output to files you keep or commit.
+- gnokey defaults to `%APPDATA%\gno` for keys. Use `-home C:\dev\gno-setup\gnokey-home` to keep test keys here.
+- To uninstall everything: delete C:\dev\gno-setup.
+
+## Working in this repo (city-realms), added 2026-12-11
+
+- `gnowork.toml` (empty) at the repo root makes it a Gno workspace, so our packages find each other.
+- On native Windows, `gno` cannot download dependencies (it builds package paths with backslashes).
+  Workaround: `bash scripts/sync-deps.sh` copies the standard packages we import (grc20, grc721,
+  avl, uassert, ...) from `C:\dev\gno-setup\gno\examples` into `deps/` (git-ignored). Re-run it
+  after adding an import of a new `gno.land/p/...` package.
+- On native Windows, any type error makes `gno lint`/`gno test` crash with
+  `runtime error: invalid memory address or nil pointer dereference (code=gnoUnknownError)`,
+  hiding the real message (bug in `fileExists` in gnovm/cmd/gno/common.go). `gno-dbg.exe` in
+  `C:\dev\gno-setup\gopath\bin` is the same commit built with a 2-line fix to show the real error;
+  the gno source was reverted afterwards. Rebuild it after a `git pull` with:
+
+  ```powershell
+  # in C:\dev\gno-setup\gno: apply the fix, build gno-dbg, revert
+  $f = "gnovm\cmd\gno\common.go"; $c = Get-Content $f -Raw
+  $c = $c.Replace("return !os.IsNotExist(err) && info.IsDir()", "return err == nil && info.IsDir()").Replace("return !os.IsNotExist(err) && !info.IsDir()", "return err == nil && !info.IsDir()")
+  [IO.File]::WriteAllText((Resolve-Path $f), $c)
+  cd gnovm; go build -o C:\dev\gno-setup\gopath\bin\gno-dbg.exe -ldflags "-X github.com/gnolang/gno/gnovm/pkg/gnoenv._GNOROOT=C:/dev/gno-setup/gno" ./cmd/gno; cd ..
+  git checkout -- gnovm/cmd/gno/common.go
+  ```
+- `powershell -File scripts\check.ps1` runs fmt + lint + test on every package. Run before each commit.
+- Unit tests: call `testing.SetOriginCaller(addr)` directly in the test function (not from a
+  helper), then `Fn(cross(cur), ...)`, to simulate a wallet-signed call. Realm-to-realm
+  permissions are tested with filetests (`// PKGPATH: gno.land/r/dev/city` etc.).
