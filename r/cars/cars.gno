@@ -101,8 +101,104 @@ func MintStarter(cur realm, to address) string {
 	return id
 }
 
+// MintNew mints a new, transferable car of modelId for `to`, at the model's
+// base tier. Only the market realm may call it, after taking payment.
+// Returns the new car id.
+func MintNew(cur realm, to address, modelId string) string {
+	requireCaller(cur, cfg.MarketPath)
+	if !to.IsValid() {
+		panic("ERR_BAD_ARG: invalid address")
+	}
+	return mint(to, mustModel(modelId), true)
+}
+
+// Transfer moves carId from `from` to `to`. Only the market realm may call it
+// (after taking payment). Starter cars never move. Clears the listed flag.
+func Transfer(cur realm, from, to address, carId string) {
+	requireCaller(cur, cfg.MarketPath)
+	c := mustCar(carId)
+	if c.Owner != from {
+		panic("ERR_NOT_OWNER: car " + carId + " is not owned by the seller")
+	}
+	if !c.Transferable {
+		panic("ERR_NOT_TRANSFERABLE: car " + carId)
+	}
+	if !to.IsValid() || to == from {
+		panic("ERR_BAD_ARG: invalid recipient")
+	}
+	// The ledger moves the NFT (the lock hook runs here too); the owner is the
+	// spender, so no approval is involved.
+	if err := ledger.TransferFrom(from, from, to, grc721.TokenID(carId)); err != nil {
+		panic("ERR_TRANSFER: " + err.Error())
+	}
+	byOwner.Remove(ownerKey(from, carId))
+	byOwner.Set(ownerKey(to, carId), true)
+	c.Owner = to
+	c.Listed = false
+}
+
+// SetListed sets or clears the listed flag. Only the market realm may call it.
+// A non-transferable car cannot be listed.
+func SetListed(cur realm, carId string, listed bool) {
+	requireCaller(cur, cfg.MarketPath)
+	c := mustCar(carId)
+	if listed && !c.Transferable {
+		panic("ERR_NOT_TRANSFERABLE: car " + carId)
+	}
+	c.Listed = listed
+}
+
+// Promote raises carId one tier (D->C->B->A), up to its model's max tier.
+// Only the city realm may call it, after taking payment. A listed car cannot
+// be promoted. Body type never changes. Returns the new tier.
+func Promote(cur realm, carId string) string {
+	requireCaller(cur, cfg.CityPath)
+	c := mustCar(carId)
+	if c.Listed {
+		panic("ERR_LISTED: delist the car before upgrading it")
+	}
+	next := nextTier(c)
+	if next == "" {
+		panic("ERR_MAX_TIER: car " + carId + " is already at its maximum tier")
+	}
+	c.Tier = next
+	return next
+}
+
+// SetModelPrice changes the city sale price of a model. Only the city realm
+// may call it (it forwards the admin's city.SetParam).
+func SetModelPrice(cur realm, modelId string, price int64) {
+	requireCaller(cur, cfg.CityPath)
+	m := mustModel(modelId)
+	if price < cfg.MinPrice || price > cfg.MaxPrice {
+		panic("ERR_BAD_ARG: price out of range")
+	}
+	m.Price = price
+}
+
+// ---------------------------------------------------------------------------
+// Admin (the deployer wallet)
+
+// AddModel registers a new car model. Admin only, as a direct wallet call.
+// body must be one of the body types; tiers are D, C, B, A with
+// baseTier <= maxTier; modelId is 1-16 characters of a-z, 0-9, _.
+func AddModel(cur realm, modelId, body string, raceEligible, premiumSeating bool, baseTier, maxTier string, price int64) {
+	requireAdmin(cur)
+	if !validID(modelId) {
+		panic("ERR_BAD_ARG: invalid model id")
+	}
+	addModel(modelId, body, raceEligible, premiumSeating, baseTier, maxTier, price)
+}
+
 // ---------------------------------------------------------------------------
 // Reads (anyone). All return JSON strings for the Unity client.
+
+// NextTier returns the tier carId would reach with one upgrade, or "" if it is
+// already at its model's max tier.
+func NextTier(carId string) string { return nextTier(mustCar(carId)) }
+
+// ModelPrice returns the city sale price of a model.
+func ModelPrice(modelId string) int64 { return mustModel(modelId).Price }
 
 // Car returns one car as JSON. Panics with ERR_NOT_FOUND for an unknown id.
 func Car(carId string) string { return carJSON(mustCar(carId)) }
@@ -242,6 +338,35 @@ func validBody(b string) bool {
 		return true
 	}
 	return false
+}
+
+func nextTier(c *carRec) string {
+	i := tierIndex(c.Tier)
+	if i >= tierIndex(mustModel(c.Model).MaxTier) {
+		return ""
+	}
+	return tiers[i+1]
+}
+
+func validID(s string) bool {
+	if len(s) < 1 || len(s) > 16 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if !(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// requireAdmin panics unless the caller is the deployer wallet calling directly.
+func requireAdmin(cur realm) {
+	prev := cur.Previous()
+	if !prev.IsUserCall() || prev.Address() != address(cfg.Admin) {
+		panic("ERR_FORBIDDEN: admin only")
+	}
 }
 
 func requireCaller(cur realm, allowed ...string) {

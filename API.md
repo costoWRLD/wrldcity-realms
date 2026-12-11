@@ -1,4 +1,4 @@
-# API.md — city ledger realms (v0.2, source of truth)
+# API.md — city ledger realms (v0.3, source of truth)
 
 Status per function: **built** (code + tests passing), or **planned** (step number from the
 build order). Signatures marked planned may still change; every change is listed in the
@@ -18,7 +18,7 @@ city-realms/
 ├── p/citycfg/             fixed rules + starting economy values (one file)
 ├── p/jobmath/             (step 4) epoch, price formula, destination hash; C# test vectors
 ├── r/credits/             GRC20 currency                         [step 1: built]
-├── r/cars/                GRC721 cars + model registry           [step 1: starter parts built; rest step 2]
+├── r/cars/                GRC721 cars + model registry           [steps 1–2: built]
 ├── r/market/              list / delist / buy / buy new          [step 3]
 ├── r/city/                registration [built], jobs, licences, upgrades, admin params
 ├── scripts/check.ps1      gno fmt + lint + test on every package (run before each commit)
@@ -139,13 +139,15 @@ transfer hook refuses any ledger-level move. Cars move only through the market.
 | `StarterOf(addr address) string` | anyone | built | `""` if none |
 | `Model(modelId string) string`, `Models() string` | anyone | built | model JSON; `ERR_NOT_FOUND` |
 | `TotalCars() int64` | anyone | built | |
+| `NextTier(carId string) string` | anyone | built | tier after one upgrade, `""` at max; `ERR_NOT_FOUND` |
+| `ModelPrice(modelId string) int64` | anyone | built | city sale price; `ERR_NOT_FOUND` |
 | `Render(path string) string` | gnoweb | built | models; `:car/<id>` page |
-| `AddModel(cur realm, modelId, body string, raceEligible, premiumSeating bool, baseTier, maxTier string, price int64)` | admin | step 2 | `ERR_FORBIDDEN`, `ERR_EXISTS`, `ERR_BAD_ARG` |
-| `SetModelPrice(cur realm, modelId string, price int64)` | city realm (from `SetParam`) | step 2 | `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_BAD_ARG` |
-| `MintNew(cur realm, to address, modelId string) string` | market realm | step 2 | car id (transferable) |
-| `Transfer(cur realm, from, to address, carId string)` | market realm | step 2 | `ERR_NOT_OWNER`, `ERR_NOT_TRANSFERABLE` |
-| `SetListed(cur realm, carId string, listed bool)` | market realm | step 2 | `ERR_NOT_FOUND` |
-| `Promote(cur realm, carId string) string` | city realm | step 6 | new tier; `ERR_MAX_TIER`, `ERR_LISTED` |
+| `AddModel(cur realm, modelId, body string, raceEligible, premiumSeating bool, baseTier, maxTier string, price int64)` | admin (direct wallet call) | built | `ERR_FORBIDDEN`, `ERR_EXISTS`, `ERR_BAD_ARG` (id 1–16 of `a-z 0-9 _`, valid body, tiers D–A with base ≤ max, price 1–1 000 000) |
+| `SetModelPrice(cur realm, modelId string, price int64)` | city realm (from `SetParam`) | built | `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_BAD_ARG` |
+| `MintNew(cur realm, to address, modelId string) string` | market realm | built | car id (transferable, model's base tier); `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_BAD_ARG` |
+| `Transfer(cur realm, from, to address, carId string)` | market realm | built | clears `listed`; `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_NOT_OWNER`, `ERR_NOT_TRANSFERABLE`, `ERR_BAD_ARG` (bad or same recipient) |
+| `SetListed(cur realm, carId string, listed bool)` | market realm | built | `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_NOT_TRANSFERABLE` (listing a starter) |
+| `Promote(cur realm, carId string) string` | city realm | built (used by `city.UpgradeCar`, step 6) | new tier; `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_MAX_TIER`, `ERR_LISTED` |
 
 Car JSON: `{"id":"1","model":"van","body":"van","owner":"g1…","tier":"D","maxTier":"C","transferable":false,"listed":false,"raceEligible":false,"premiumSeating":false}`
 Model JSON: `{"id":"van","body":"van","raceEligible":false,"premiumSeating":false,"baseTier":"D","maxTier":"C","price":300}`
@@ -251,6 +253,13 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Project name still undecided; realm names are neutral.
 
 ## Changelog
+
+**v0.3 (Dec 12)** — step 2 (cars) built:
+- New reads `cars.NextTier(carId) string` and `cars.ModelPrice(modelId) int64` (so `city.UpgradeCar` and
+  `market.BuyNew` can read the cost before charging).
+- `cars.AddModel` requires a direct call from the admin wallet.
+- `cars.Transfer` also clears the `listed` flag.
+- No other signature changes.
 
 **v0.2 (Dec 11)** — after review of v0.1:
 - `cars.OwnerOf` returns `address` (was string).

@@ -69,3 +69,57 @@ func TestRender(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(Render(""), "| supercar | supercar | A–A |"))
 	uassert.Equal(t, "# Car not found\n", Render("car/nope"))
 }
+
+// Tier ladders: upgrades go one step at a time and stop at the model max.
+func TestTierLadders(cur realm, t *testing.T) {
+	cases := []struct {
+		model string
+		want  string // tiers reached by successive upgrades
+	}{
+		{"van", "C"},
+		{"hatch", "B"},
+		{"muscle", "A"},
+		{"supercar", ""},
+	}
+	for _, tc := range cases {
+		c := mustCar(mint(bob, mustModel(tc.model), true))
+		got := ""
+		for next := nextTier(c); next != ""; next = nextTier(c) {
+			got += next
+			c.Tier = next // what Promote does after its checks
+		}
+		uassert.Equal(t, tc.want, got, tc.model)
+	}
+}
+
+func TestAddModelAdminOnly(cur realm, t *testing.T) {
+	admin := address(cfg.Admin)
+
+	testing.SetOriginCaller(alice)
+	uassert.AbortsContains(t, cur, "ERR_FORBIDDEN", func() {
+		AddModel(cross(cur), "minibus", "minibus", false, true, "C", "B", 3000)
+	})
+
+	testing.SetOriginCaller(admin)
+	uassert.AbortsContains(t, cur, "ERR_EXISTS", func() {
+		AddModel(cross(cur), "van", "van", false, false, "D", "C", 300)
+	})
+	bad := []func(){
+		func() { AddModel(cross(cur), "Bad-Id", "minibus", false, false, "C", "B", 10) },  // id chars
+		func() { AddModel(cross(cur), "boat", "boat", false, false, "C", "B", 10) },       // body
+		func() { AddModel(cross(cur), "minibus", "minibus", false, false, "B", "C", 10) }, // max below base
+		func() { AddModel(cross(cur), "minibus", "minibus", false, false, "E", "A", 10) }, // unknown tier
+		func() { AddModel(cross(cur), "minibus", "minibus", false, false, "C", "B", 0) },  // price
+	}
+	for i, f := range bad {
+		testing.SetOriginCaller(admin)
+		uassert.AbortsContains(t, cur, "ERR_BAD_ARG", f, ufmtInt(i))
+	}
+
+	testing.SetOriginCaller(admin)
+	AddModel(cross(cur), "minibus", "minibus", false, true, "C", "B", 3000)
+	uassert.Equal(t, `{"id":"minibus","body":"minibus","raceEligible":false,"premiumSeating":true,"baseTier":"C","maxTier":"B","price":3000}`, Model("minibus"))
+	uassert.True(t, strings.HasSuffix(Models(), `"price":3000}]`))
+}
+
+func ufmtInt(i int) string { return "case " + string(rune('0'+i)) }
