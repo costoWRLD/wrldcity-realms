@@ -88,6 +88,11 @@ gnodev keeps its chain in memory: stopping it resets the counter to 0.
   git checkout -- gnovm/cmd/gno/common.go
   ```
 - `powershell -File scripts\check.ps1` runs fmt + lint + test on every package. Run before each commit.
-- Unit tests: call `testing.SetOriginCaller(addr)` directly in the test function (not from a
-  helper), then `Fn(cross(cur), ...)`, to simulate a wallet-signed call. Realm-to-realm
-  permissions are tested with filetests (`// PKGPATH: gno.land/r/dev/city` etc.).
+- Simulating callers in tests: the setting must be made in the SAME function as the
+  `Fn(cross(cur), ...)` call it is meant for (setting it inside a small helper does not apply to
+  the caller's next call).
+  - Unit tests: `testing.SetOriginCaller(addr)` then `Fn(cross(cur), ...)` = a wallet call.
+  - Filetests: `testing.SetRealm(testing.NewUserRealm(addr))` = a wallet call;
+    `testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/market"))` = a call from that realm.
+- A panic in another realm cannot be caught with `recover()`: it cancels the whole transaction.
+  Test such errors with a filetest `// Error:` block, one expected failure per filetest.

@@ -1,4 +1,4 @@
-# API.md — city ledger realms (v0.3, source of truth)
+# API.md — city ledger realms (v0.4, source of truth)
 
 Status per function: **built** (code + tests passing), or **planned** (step number from the
 build order). Signatures marked planned may still change; every change is listed in the
@@ -19,7 +19,7 @@ city-realms/
 ├── p/jobmath/             (step 4) epoch, price formula, destination hash; C# test vectors
 ├── r/credits/             GRC20 currency                         [step 1: built]
 ├── r/cars/                GRC721 cars + model registry           [steps 1–2: built]
-├── r/market/              list / delist / buy / buy new          [step 3]
+├── r/market/              list / delist / buy / buy new          [step 3: built]
 ├── r/city/                registration [built], jobs, licences, upgrades, admin params
 ├── scripts/check.ps1      gno fmt + lint + test on every package (run before each commit)
 ├── scripts/sync-deps.sh   copies the standard gno packages we import into deps/ (git-ignored)
@@ -152,20 +152,33 @@ transfer hook refuses any ledger-level move. Cars move only through the market.
 Car JSON: `{"id":"1","model":"van","body":"van","owner":"g1…","tier":"D","maxTier":"C","transferable":false,"listed":false,"raceEligible":false,"premiumSeating":false}`
 Model JSON: `{"id":"van","body":"van","raceEligible":false,"premiumSeating":false,"baseTier":"D","maxTier":"C","price":300}`
 
-## 8. `r/market` — step 3
+## 8. `r/market` — **built**
+
+All writes need a direct wallet call (`ERR_NOT_USER`) from a registered player (`ERR_NOT_REGISTERED`),
+except `Delist`, which only needs to be the seller.
 
 | Function | Who | Fails with |
 |---|---|---|
-| `List(cur realm, carId string, price int64)` | car owner | `ERR_NOT_OWNER`, `ERR_NOT_TRANSFERABLE`, `ERR_LISTED`, `ERR_PRICE` |
+| `List(cur realm, carId string, price int64)` | car owner | `ERR_PRICE` (1–1 000 000), `ERR_NOT_FOUND` (no such car), `ERR_NOT_OWNER`, `ERR_NOT_TRANSFERABLE` (starter), `ERR_LISTED` |
 | `Delist(cur realm, carId string)` | seller | `ERR_NOT_FOUND`, `ERR_NOT_OWNER` |
-| `Buy(cur realm, carId string)` | registered player, not seller | `ERR_NOT_FOUND`, `ERR_SELF_BUY`, `ERR_FUNDS`, `ERR_NOT_REGISTERED` |
-| `BuyNew(cur realm, modelId string) string` | registered player | `ERR_NOT_FOUND`, `ERR_FUNDS`, `ERR_NOT_REGISTERED` |
-| `Listing(carId string) string` | anyone | `{"carId","seller","price","listedAt"}`; `ERR_NOT_FOUND` |
-| `Listings(offset, limit int) string` | anyone | JSON array, newest first, limit ≤ 50 |
-| `Render(path string) string` | gnoweb | listings, recent sales |
+| `Buy(cur realm, carId string, price int64)` | registered player, not the seller | `ERR_NOT_FOUND`, `ERR_SELF_BUY`, `ERR_PRICE_CHANGED`, `ERR_FUNDS` |
+| `BuyNew(cur realm, modelId string, price int64) string` | registered player | `ERR_NOT_FOUND`, `ERR_PRICE_CHANGED`, `ERR_FUNDS`; returns the new car id |
+| `Listing(carId string) string` | anyone | JSON below; `ERR_NOT_FOUND` |
+| `IsListed(carId string) bool` | anyone | |
+| `ListingCount() int` | anyone | |
+| `Listings(offset, limit int) string` | anyone | JSON array, newest first; limit 1–50 (0 or more than 50 means 50) |
+| `Render(path string) string` | gnoweb | listings table, recent sales |
 
-`Buy`: credits buyer→seller and car seller→buyer in one transaction. `BuyNew`: model price
-buyer→treasury, then a transferable car is minted. No fee. Simple market in `r/market` only (no `p/listings`).
+`price` in `Buy`/`BuyNew` is the price the player saw (from `Listing` or `cars.ModelPrice`). If it
+changed in the meantime, the purchase is refused with `ERR_PRICE_CHANGED: the price is now N`
+instead of charging a different amount.
+
+`Buy`: credits buyer → seller, car seller → buyer, listing removed, one transaction; any failure
+cancels all of it. `BuyNew`: model price buyer → treasury, then a transferable car at the model's
+base tier is minted. No market fee.
+
+Listing JSON:
+`{"carId":"4","seller":"g1…","sellerName":"amina","price":3000,"listedAt":1765400000,"car":<car JSON>}`
 
 ## 9. `r/city`
 
@@ -253,6 +266,13 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Project name still undecided; realm names are neutral.
 
 ## Changelog
+
+**v0.4 (Dec 12)** — step 3 (market) built:
+- **Signature change:** `market.Buy(cur, carId, price)` and `market.BuyNew(cur, modelId, price)` take the
+  price the player saw (new error `ERR_PRICE_CHANGED`). Protects buyers from a relist or re-price
+  landing just before their purchase.
+- New reads `market.IsListed(carId) bool`, `market.ListingCount() int`.
+- Listing JSON gains `sellerName` and the full `car` object.
 
 **v0.3 (Dec 12)** — step 2 (cars) built:
 - New reads `cars.NextTier(carId) string` and `cars.ModelPrice(modelId) int64` (so `city.UpgradeCar` and
