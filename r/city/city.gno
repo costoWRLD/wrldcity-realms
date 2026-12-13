@@ -28,8 +28,8 @@ type player struct {
 	joinedAt int64
 	starter  string // starter car id
 
-	lastJobEnd int64    // end of the last paid run; starts at joinedAt
-	jobs       avl.Tree // job id -> *jobRuns
+	times runTimes // when the paid runs happened, for the overlap check
+	jobs  avl.Tree // job id -> *jobRuns
 }
 
 var (
@@ -64,7 +64,8 @@ func Register(cur realm, name string) string {
 
 	carID := cars.MintStarter(cross(cur), caller)
 	t := now()
-	players.Set(caller.String(), &player{name: name, joinedAt: t, lastJobEnd: t, starter: carID})
+	players.Set(caller.String(), &player{name: name, joinedAt: t, starter: carID,
+		times: runTimes{epoch: jobmath.EpochOf(t), lastEnd: t, prevEnd: t}})
 	names.Set(name, caller)
 	logEvent(name + " joined the city and got starter van #" + carID)
 	return carID
@@ -118,7 +119,7 @@ func Player(addr address) string {
 		jstr("starterCar", p.starter) + "," +
 		`"cars":` + cars.CarsOf(addr) + "," +
 		`"licences":[]` + "," +
-		jint("lastJobEnd", p.lastJobEnd) + "," +
+		jint("lastJobEnd", p.times.lastEnd) + "," +
 		`"jobs":` + playerJobsJSON(addr, p, epoch) + "," +
 		jint("epoch", epoch) + "," +
 		jint("epochEndsAt", jobmath.EpochEnd(epoch)) + "," +

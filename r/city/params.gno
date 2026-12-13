@@ -28,7 +28,7 @@ func addJobParams(id string, base, floor, ceiling, typical, limit int64) {
 	params.Set(id+".ceiling", ceiling)
 	params.Set(id+".typical", typical)
 	params.Set(id+".cap", limit)
-	jobStates.Set(id, &jobState{epoch: jobmath.EpochOf(now()), rate: currentRate(id, 0)})
+	jobStates.Set(id, &jobState{epoch: jobmath.EpochOf(now()), rate: currentRate(id, 0), prevRate: currentRate(id, 0)})
 }
 
 // SetParam changes one economy number. Admin only, as a direct wallet call.

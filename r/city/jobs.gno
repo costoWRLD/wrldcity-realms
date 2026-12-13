@@ -5,6 +5,11 @@ package city
 // The realm cannot see how anyone drove. It checks that a claimed run is
 // plausible: right wallet, right car, assigned destination, enough time for
 // the distance, no overlapping runs, and a cap per epoch.
+//
+// Late runs: a run belongs to the epoch it STARTED in. If that epoch has just
+// ended, the run is still accepted for a short time, using the old epoch's
+// destination, cap, run counter and pay rate. It never changes the old
+// epoch's worker count, which has already set the new rate.
 
 import (
 	"strconv"
@@ -34,21 +39,44 @@ type jobState struct {
 	workers     int64 // unique wallets paid for this job this epoch
 	prevWorkers int64 // the same, for the epoch before
 	rate        int64 // pay per run, frozen for the whole epoch
+	prevRate    int64 // the same, for the epoch before (pays late runs)
 }
 
-// jobRuns counts one player's paid runs of one job in one epoch. It is
-// overwritten when the epoch changes, so it never grows.
+// jobRuns counts one player's paid runs of one job, by the epoch each run
+// started in. Only the latest two epochs are kept, so it never grows.
 type jobRuns struct {
-	epoch int64
-	runs  int64
+	epoch    int64
+	runs     int64 // runs started in epoch
+	prevRuns int64 // runs started in epoch-1
 }
 
-// runsIn returns the number of runs paid in epoch e.
-func (r *jobRuns) runsIn(e int64) int64 {
-	if r == nil || r.epoch != e {
-		return 0
+// rolled returns r as it stands in epoch e.
+func (r jobRuns) rolled(e int64) jobRuns {
+	switch r.epoch {
+	case e:
+		return r
+	case e - 1:
+		return jobRuns{epoch: e, prevRuns: r.runs}
 	}
-	return r.runs
+	return jobRuns{epoch: e}
+}
+
+// runTimes is what the overlap check needs to know about a player's paid runs
+// (all jobs together). Runs of one epoch are paid in time order, so three
+// times are enough to place a new run before, between or after the others.
+type runTimes struct {
+	epoch      int64
+	firstStart int64 // start of the first run started in epoch, 0 if none
+	lastEnd    int64 // end of the latest run of all
+	prevEnd    int64 // end of the latest run started before epoch
+}
+
+// rolled returns rt as it stands in epoch e.
+func (rt runTimes) rolled(e int64) runTimes {
+	if rt.epoch == e {
+		return rt
+	}
+	return runTimes{epoch: e, lastEnd: rt.lastEnd, prevEnd: rt.lastEnd}
 }
 
 var (
@@ -70,13 +98,15 @@ var (
 //
 //	job        job id, e.g. "bread"
 //	carId      the car used; the caller must own it
-//	run        the caller's run counter for this job and epoch: 0, 1, 2, ...
+//	run        the caller's run counter for this job and start epoch: 0, 1, 2, ...
 //	dest       destination index, as derived by jobmath.Destination
 //	startTime  when the run started (Unix seconds, chain time)
 //	endTime    when it ended
 //	distance   metres driven
 //
-// The pay is the job's rate for the epoch, whatever car was used.
+// The pay is the job's rate for the epoch the run started in, whatever car was
+// used. That epoch must be the current one, or the previous one if at most
+// 15 minutes (LateRunWindow) have passed since startTime.
 func CompleteJob(cur realm, job, carId string, run, dest, startTime, endTime, distance int64) int64 {
 	caller := requireUser(cur)
 	p := getPlayer(caller)
@@ -92,17 +122,22 @@ func CompleteJob(cur realm, job, carId string, run, dest, startTime, endTime, di
 		// No job needs a licence yet; this keeps a misconfigured one closed.
 		panic("ERR_NO_LICENCE: this job needs the " + def.licence + " licence")
 	}
-	checkTime(def, p, t, startTime, endTime)
+	times := p.times.rolled(epoch)
+	late := checkTime(def, times, t, startTime, endTime)
 
-	rec := p.runsOf(job)
-	done := rec.runsIn(epoch)
+	// From here on, everything about the run uses its start epoch.
+	rec := p.runsOf(job).rolled(epoch)
+	runEpoch, done := epoch, rec.runs
+	if late {
+		runEpoch, done = epoch-1, rec.prevRuns
+	}
 	if done >= param(job+".cap") {
-		panic("ERR_CAP: no " + job + " runs left this epoch")
+		panic("ERR_CAP: no " + job + " runs left in that epoch")
 	}
 	if run != done {
 		panic("ERR_RUN: expected run " + strconv.FormatInt(done, 10))
 	}
-	want := jobmath.Destination(caller.String(), job, epoch, run, int64(len(def.distances)))
+	want := jobmath.Destination(caller.String(), job, runEpoch, run, int64(len(def.distances)))
 	if dest != want {
 		panic("ERR_DEST: assigned destination is " + strconv.FormatInt(want, 10))
 	}
@@ -110,14 +145,29 @@ func CompleteJob(cur realm, job, carId string, run, dest, startTime, endTime, di
 
 	// Everything is valid: record the run, then pay.
 	st := settle(job, epoch)
-	if done == 0 {
-		st.workers++
+	pay := st.rate
+	if late {
+		pay = st.prevRate
+		rec.prevRuns++
+		times.prevEnd = endTime
+		if endTime > times.lastEnd {
+			times.lastEnd = endTime
+		}
+	} else {
+		if done == 0 {
+			st.workers++
+		}
+		rec.runs++
+		if times.firstStart == 0 {
+			times.firstStart = startTime
+		}
+		times.lastEnd = endTime
 	}
-	p.jobs.Set(job, &jobRuns{epoch: epoch, runs: done + 1})
-	p.lastJobEnd = endTime
-	credits.Mint(cross(cur), caller, st.rate)
-	logEvent(p.name + " finished a " + job + " run for " + strconv.FormatInt(st.rate, 10) + " credits")
-	return st.rate
+	p.jobs.Set(job, &rec)
+	p.times = times
+	credits.Mint(cross(cur), caller, pay)
+	logEvent(p.name + " finished a " + job + " run for " + strconv.FormatInt(pay, 10) + " credits")
+	return pay
 }
 
 // ---------------------------------------------------------------------------
@@ -139,6 +189,7 @@ func JobBoard() string {
 		parts = append(parts, "{"+
 			jstr("id", def.id)+","+
 			jint("rate", st.rate)+","+
+			jint("rateLastEpoch", st.prevRate)+","+
 			jint("cap", param(def.id+".cap"))+","+
 			jint("workersThisEpoch", st.workers)+","+
 			jint("workersLastEpoch", st.prevWorkers)+","+
@@ -172,11 +223,20 @@ func checkCar(def *jobDef, caller address, carId string) {
 	}
 }
 
-// checkTime rejects runs whose times are impossible. The start epoch is
-// checked first, which also bounds startTime before any arithmetic on it.
-func checkTime(def *jobDef, p *player, t, start, end int64) {
-	if jobmath.EpochOf(start) != jobmath.EpochOf(t) {
-		panic("ERR_TIME: the run did not start in the current epoch")
+// checkTime rejects runs whose times are impossible and reports whether the
+// run is late (it started in the previous epoch). The start epoch is checked
+// first, which also bounds startTime before any arithmetic on it.
+func checkTime(def *jobDef, times runTimes, t, start, end int64) (late bool) {
+	epoch := jobmath.EpochOf(t)
+	switch jobmath.EpochOf(start) {
+	case epoch:
+	case epoch - 1:
+		late = true
+		if t-start > cfg.LateRunWindow {
+			panic("ERR_TIME: the epoch has ended and the run started too long ago")
+		}
+	default:
+		panic("ERR_TIME: the run did not start in this epoch or the previous one")
 	}
 	if end > t {
 		panic("ERR_TIME: endTime is in the future (chain time is " + strconv.FormatInt(t, 10) + ")")
@@ -190,11 +250,19 @@ func checkTime(def *jobDef, p *player, t, start, end int64) {
 	if end-start < def.minSeconds {
 		panic("ERR_TIME: the run was too short")
 	}
-	// lastJobEnd starts at the registration time, so this also rejects runs
+
+	// No overlaps with any paid run. A late run goes after the older runs and
+	// before the new epoch's runs, which may have been submitted first.
+	// Both limits start at the registration time, so this also rejects runs
 	// that began before the player registered.
-	if start < p.lastJobEnd {
-		panic("ERR_TIME: the run overlaps your previous run")
+	overlap := start < times.lastEnd
+	if late {
+		overlap = start < times.prevEnd || (times.firstStart != 0 && end > times.firstStart)
 	}
+	if overlap {
+		panic("ERR_TIME: the run overlaps another of your runs")
+	}
+	return late
 }
 
 func checkDistance(def *jobDef, dest, seconds, distance int64) {
@@ -209,18 +277,23 @@ func checkDistance(def *jobDef, dest, seconds, distance int64) {
 // ---------------------------------------------------------------------------
 // Epoch settlement (lazy: nothing runs on a timer)
 
-// rollJob returns st as it stands in epoch e. If e is a later epoch, the
-// worker count moves to prevWorkers (0 if a whole epoch was skipped) and the
-// new rate is computed from it. It changes nothing in storage.
+// rollJob returns st as it stands in epoch e, without changing storage. Each
+// epoch's rate comes from the unique workers of the epoch before it; an epoch
+// that nobody worked counts as 0 workers.
 func rollJob(id string, st jobState, e int64) jobState {
-	if st.epoch == e {
+	switch st.epoch {
+	case e:
 		return st
+	case e - 1:
+		return jobState{epoch: e, prevWorkers: st.workers, prevRate: st.rate, rate: currentRate(id, st.workers)}
 	}
-	prev := int64(0)
-	if st.epoch == e-1 {
-		prev = st.workers
+	// Epoch e-1 was never settled, so nobody worked in it. Its own rate (for
+	// late runs) depends on epoch e-2, which st may still describe.
+	before := int64(0)
+	if st.epoch == e-2 {
+		before = st.workers
 	}
-	return jobState{epoch: e, prevWorkers: prev, rate: currentRate(id, prev)}
+	return jobState{epoch: e, prevRate: currentRate(id, before), rate: currentRate(id, 0)}
 }
 
 // viewJob is the read-only version of settle.
@@ -245,12 +318,13 @@ func currentRate(id string, workers int64) int64 {
 // ---------------------------------------------------------------------------
 // Helpers
 
-func (p *player) runsOf(job string) *jobRuns {
+// runsOf returns a copy of the player's record for a job (zero if none).
+func (p *player) runsOf(job string) jobRuns {
 	v := p.jobs.Get(job)
 	if v == nil {
-		return nil
+		return jobRuns{}
 	}
-	return v.(*jobRuns)
+	return *v.(*jobRuns)
 }
 
 // playerJobsJSON returns the player's counters for every job this epoch.
@@ -258,7 +332,8 @@ func (p *player) runsOf(job string) *jobRuns {
 func playerJobsJSON(addr address, p *player, epoch int64) string {
 	parts := []string{}
 	for _, def := range jobDefs {
-		runs := p.runsOf(def.id).runsIn(epoch)
+		rec := p.runsOf(def.id).rolled(epoch)
+		runs := rec.runs
 		limit := param(def.id + ".cap")
 		dest := int64(-1)
 		if runs < limit {
@@ -269,7 +344,8 @@ func playerJobsJSON(addr address, p *player, epoch int64) string {
 			jint("cap", limit)+","+
 			jint("nextRun", runs)+","+
 			jint("rate", viewJob(def.id, epoch).rate)+","+
-			jint("destination", dest)+"}")
+			jint("destination", dest)+","+
+			jint("runsLastEpoch", rec.prevRuns)+"}")
 	}
 	return "{" + strings.Join(parts, ",") + "}"
 }
