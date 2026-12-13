@@ -1,4 +1,4 @@
-# API.md — city ledger realms (v0.5, source of truth)
+# API.md — city ledger realms (v0.6, source of truth)
 
 Status per function: **built** (code + tests passing), or **planned** (step number from the
 build order). Signatures marked planned may still change; every change is listed in the
@@ -65,7 +65,7 @@ Deploy order: `citycfg` → `jobmath` → `credits` → `cars` → `city` → `m
 |---|---|---|
 | `EpochSeconds` | 1800 | 30-minute epochs |
 | `MaxSubmitDelay` | 300 | submit within 5 min of `endTime` (wallet pop-up needs ≥ 2 min) |
-| `LateRunWindow` | 900 | Option B only: a previous-epoch run must be submitted within 15 min of `startTime` |
+| `LateRunWindow` | 900 | a run that started in the previous epoch must be submitted within 15 min of `startTime` |
 | `MaxSpeedMps` | 90 | ≈ 324 km/h average; generous so honest players are never rejected |
 | `*MinSeconds` | 30 | minimum run duration, each job |
 | Destination tables | bread 8, taxi 6, vip 6 | placeholder road distances (metres); count = table length |
@@ -233,32 +233,34 @@ A pay change applies from the **next** epoch (the current epoch's rate is frozen
 price changes apply immediately. `floor ≤ base ≤ ceiling` must hold after **every single** change:
 to raise all three, raise `ceiling` first; to lower them, lower `floor` first.
 
-**`CompleteJob` checks**, in this order (Option A baseline):
+**`CompleteJob` checks**, in this order (Option B, late runs accepted):
 1. Direct wallet call (`ERR_NOT_USER`), registered (`ERR_NOT_REGISTERED`), job exists (`ERR_BAD_JOB`).
 2. Car exists (`ERR_NOT_FOUND`) and is owned by the caller (`ERR_NOT_OWNER`); body allowed
    (`ERR_BODY_TYPE`); premium seating if needed (`ERR_PREMIUM`).
 3. Holds the licence if needed (`ERR_NO_LICENCE`, step 5).
-4. Time (`ERR_TIME`, the message says which): **Option A:** `startTime` is in the current epoch;
+4. Time (`ERR_TIME`, the message says which): `startTime` is in the current epoch, or in the
+   previous one with `now − startTime ≤ 900` (a "late run");
    `endTime ≤ now`; `endTime > startTime`; `now − endTime ≤ 300`; `endTime − startTime ≥ 30`;
-   `startTime ≥ lastJobEnd` (no overlapping runs; `lastJobEnd` starts at the registration time, so
-   a run cannot start before registering).
-5. Cap (`ERR_CAP`): runs done this epoch for this job < cap.
-6. Run counter (`ERR_RUN`): `run` == runs done this epoch for this job (0, 1, 2, …).
-7. Destination (`ERR_DEST`): `dest == Destination(caller, job, epoch, run, count)`.
+   no overlap with any of the player's paid runs (any job), and no start before registration.
+5. Cap (`ERR_CAP`): runs done in the run's start epoch for this job < cap.
+6. Run counter (`ERR_RUN`): `run` == runs done in the start epoch for this job (0, 1, 2, …).
+7. Destination (`ERR_DEST`): `dest == Destination(caller, job, start epoch, run, count)`.
 8. Distance (`ERR_DISTANCE`): `distance ≥ table[dest]` and `distance ≤ (endTime − startTime) × 90`.
 9. Pay: the first paid run after a boundary settles the job (last epoch's unique workers give the
-   new rate, then it is frozen). Mint the rate, count the run, set `lastJobEnd = endTime`; the
-   wallet's first run of this job this epoch adds one unique worker.
+   new rate, then it is frozen). Mint the start epoch's rate and count the run in that epoch. The
+   wallet's first current-epoch run of this job adds one unique worker; a late run never does.
 
 Unity: take `startTime`/`endTime` from the chain clock (`now` in any read), not the PC clock. Block
 time can trail real time slightly; on `ERR_TIME: endTime is in the future`, wait a few seconds and resend.
 
-**Option B** (separate git branch, after A is committed): a run whose start epoch is the
-**previous** epoch is also accepted if `now − startTime ≤ 900`. Everything for that run uses its
-start epoch: destination hash, cap, run counter, and the previous epoch's frozen rate. It does
-not add to the previous epoch's worker count. The realm keeps per-player per-job records for the
-current and previous epoch, and each job's previous frozen rate. The overlap check applies to all
-runs. Deadline: if B isn't passing its tests by end of Dec 13, we fall back to A.
+**Late runs.** A run belongs to the epoch it started in: destination, cap, run counter and pay rate
+all come from that epoch. Unity derives `run` and `dest` once, when the run starts, and sends
+them unchanged even if the epoch ends mid-run. Details:
+- The 15-minute limit applies only to runs from the previous epoch. A run inside the current epoch
+  has no such limit. The normal "submit within 5 minutes of `endTime`" rule applies to both.
+- A late run may be submitted after new-epoch runs, as long as their times do not overlap.
+- Runs of the **same** epoch must be submitted in the order they were driven.
+- A run that started two or more epochs ago is always refused.
 
 Pay never depends on car stats: VIP pays more because its job row does.
 
@@ -279,20 +281,22 @@ Pay never depends on car stats: VIP pays more because its job row does.
 | `Render(path string) string` | **built** | job rates, players, cars, supply, treasury, last 20 events |
 
 `Player` JSON:
-`{"registered":true,"address":"g1…","name":"amina","joinedAt":1765400000,"balance":0,"starterCar":"1","cars":[<car JSON>…],"licences":[],"lastJobEnd":1765398900,"jobs":{"bread":{"runs":2,"cap":6,"nextRun":2,"rate":100,"destination":5}},"epoch":980777,"epochEndsAt":1765400400,"now":1765399000}`
+`{"registered":true,"address":"g1…","name":"amina","joinedAt":1765400000,"balance":0,"starterCar":"1","cars":[<car JSON>…],"licences":[],"lastJobEnd":1765398900,"jobs":{"bread":{"runs":2,"cap":6,"nextRun":2,"rate":100,"destination":5,"runsLastEpoch":4}},"epoch":980777,"epochEndsAt":1765400400,"now":1765399000}`
 Unregistered: `{"registered":false,"address":"g1…","epoch":…,"epochEndsAt":…,"now":…}`.
-`destination` is for the next run; it is `-1` when the cap is reached.
+`destination` is for the next run; it is `-1` when the cap is reached. `runsLastEpoch` is also the
+next `run` value for a late run. `lastJobEnd` is the end of the latest paid run (registration time
+if none).
 
 `JobBoard` JSON:
-`{"epoch":…,"epochEndsAt":…,"now":…,"jobs":[{"id":"bread","rate":100,"cap":6,"workersThisEpoch":3,"workersLastEpoch":3,"licence":"","bodies":["van","hatch"],"premium":false,"minSeconds":30,"destinations":8,"distances":[400,550,…]}]}`
+`{"epoch":…,"epochEndsAt":…,"now":…,"jobs":[{"id":"bread","rate":100,"rateLastEpoch":200,"cap":6,"workersThisEpoch":3,"workersLastEpoch":3,"licence":"","bodies":["van","hatch"],"premium":false,"minSeconds":30,"destinations":8,"distances":[400,550,…]}]}`
 
 Reads never write. If no transaction has happened since a boundary, reads compute what the
 settled values would be, so Unity always sees the current rate.
 
 ## 10. Storage (bounded)
 
-Per player: name, joinedAt, starter id, licences, last run end, per job `{epoch, runs}` (Option B:
-two such records). Per job: `{epoch, workersThisEpoch, workersLastEpoch, rate, prevRate}`.
+Per player: name, joinedAt, starter id, licences, run times `{epoch, firstStart, lastEnd, prevEnd}`, and
+per job `{epoch, runs, prevRuns}`. Per job: `{epoch, workersThisEpoch, workersLastEpoch, rate, prevRate}`.
 Cars: one record per car plus an owner index. Market: one record per active listing.
 Activity feed: fixed ring of 20. Name index: name → address.
 
@@ -305,6 +309,12 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Project name still undecided; realm names are neutral.
 
 ## Changelog
+
+**v0.6 (Dec 13)** — late runs (Option B):
+- No function signature changes.
+- `CompleteJob` also accepts a run from the previous epoch within 15 minutes of its start, using
+  that epoch's destination, cap, counter and rate.
+- `JobBoard` jobs gain `rateLastEpoch`; `Player` job entries gain `runsLastEpoch`.
 
 **v0.5 (Dec 13)** — step 4 (bread job, epochs, caps, assignment; Option A) built:
 - No function signature changes. `CompleteJob` and `SetParam` are as planned in v0.4.
