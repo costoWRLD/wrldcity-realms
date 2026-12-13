@@ -19,6 +19,7 @@ var params avl.Tree // key -> int64
 
 func init() {
 	addJobParams(cfg.JobBread, cfg.BreadBase, cfg.BreadFloor, cfg.BreadCeiling, cfg.BreadTypical, cfg.BreadCap)
+	addJobParams(cfg.JobTaxi, cfg.TaxiBase, cfg.TaxiFloor, cfg.TaxiCeiling, cfg.TaxiTypical, cfg.TaxiCap)
 }
 
 // addJobParams stores a job's starting values and opens its first epoch.
@@ -33,8 +34,8 @@ func addJobParams(id string, base, floor, ceiling, typical, limit int64) {
 
 // SetParam changes one economy number. Admin only, as a direct wallet call.
 //
-// Keys: <job>.base, <job>.floor, <job>.ceiling, <job>.typical, <job>.cap and
-// car.<model>.price. A job must keep floor <= base <= ceiling after every
+// Keys: <job>.base, <job>.floor, <job>.ceiling, <job>.typical, <job>.cap,
+// licence.<id>.price and car.<model>.price. A job must keep floor <= base <= ceiling after every
 // single change, so change them in an order that respects that.
 //
 // Pay changes (base, floor, ceiling, typical) start with the next epoch: the
@@ -58,7 +59,12 @@ func SetParam(cur realm, key string, value int64) {
 			panic("ERR_BAD_PARAM: unknown parameter")
 		}
 		old = v.(int64)
-		setJobParam(key, value)
+		if strings.HasPrefix(key, "licence.") {
+			checkLimit(value, cfg.MinPrice, cfg.MaxPrice)
+			params.Set(key, value)
+		} else {
+			setJobParam(key, value)
+		}
 	}
 
 	oldS, newS := strconv.FormatInt(old, 10), strconv.FormatInt(value, 10)

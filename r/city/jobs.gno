@@ -87,6 +87,13 @@ var (
 			minSeconds: cfg.BreadMinSeconds,
 			distances:  cfg.BreadDistances(),
 		},
+		{
+			id:         cfg.JobTaxi,
+			licence:    cfg.LicenceTaxi,
+			bodies:     []string{cars.BodyHatch, cars.BodyMuscle},
+			minSeconds: cfg.TaxiMinSeconds,
+			distances:  cfg.TaxiDistances(),
+		},
 	}
 	jobStates avl.Tree // job id -> *jobState
 )
@@ -118,8 +125,7 @@ func CompleteJob(cur realm, job, carId string, run, dest, startTime, endTime, di
 	epoch := jobmath.EpochOf(t)
 
 	checkCar(def, caller, carId)
-	if def.licence != "" {
-		// No job needs a licence yet; this keeps a misconfigured one closed.
+	if def.licence != "" && !contains(p.licences, def.licence) {
 		panic("ERR_NO_LICENCE: this job needs the " + def.licence + " licence")
 	}
 	times := p.times.rolled(epoch)

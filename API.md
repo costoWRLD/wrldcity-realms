@@ -1,4 +1,4 @@
-# API.md — city ledger realms (v0.6, source of truth)
+# API.md — city ledger realms (v0.7, source of truth)
 
 Status per function: **built** (code + tests passing), or **planned** (step number from the
 build order). Signatures marked planned may still change; every change is listed in the
@@ -20,7 +20,7 @@ city-realms/
 ├── r/credits/             GRC20 currency                         [step 1: built]
 ├── r/cars/                GRC721 cars + model registry           [steps 1–2: built]
 ├── r/market/              list / delist / buy / buy new          [step 3: built]
-├── r/city/                registration, bread job, admin params [built]; licences, upgrades
+├── r/city/                registration, bread and taxi jobs, licences, admin params [built]; upgrades, vip
 ├── scripts/check.ps1      gno fmt + lint + test on every package (run before each commit)
 ├── scripts/sync-deps.sh   copies the standard gno packages we import into deps/ (git-ignored)
 └── scripts/deploy.ps1     (later) testnet deploy/redeploy
@@ -221,14 +221,14 @@ Listing JSON:
 | Function | Status | What / fails with |
 |---|---|---|
 | `Register(cur realm, name string) string` | **built** | Once per wallet; mints the starter van; returns its id. `ERR_NOT_USER`, `ERR_REGISTERED`, `ERR_BAD_NAME`, `ERR_NAME_TAKEN` |
-| `CompleteJob(cur realm, job, carId string, run, dest, startTime, endTime, distance int64) int64` | **built** (bread) | Returns credits paid. Checks below. |
-| `BuyLicence(cur realm, licence string)` | step 5 | Pays treasury. `ERR_NOT_REGISTERED`, `ERR_HAS_LICENCE`, `ERR_FUNDS`, `ERR_BAD_ARG` |
+| `CompleteJob(cur realm, job, carId string, run, dest, startTime, endTime, distance int64) int64` | **built** (bread, taxi) | Returns credits paid. Checks below. |
+| `BuyLicence(cur realm, licence string)` | **built** | Pays the current price to the treasury; once per wallet, never expires, not transferable. `ERR_NOT_USER`, `ERR_NOT_REGISTERED`, `ERR_BAD_ARG` (unknown licence), `ERR_HAS_LICENCE`, `ERR_FUNDS` |
 | `UpgradeCar(cur realm, carId string) string` | step 6 | Pays treasury, one tier up. `ERR_NOT_OWNER`, `ERR_MAX_TIER`, `ERR_LISTED`, `ERR_FUNDS` |
 | `SetParam(cur realm, key string, value int64)` | **built** | Admin wallet only. Logged in the activity feed and emitted as a `ParamChanged` chain event (key, old, new). `ERR_FORBIDDEN`, `ERR_BAD_PARAM`, `ERR_LIMIT` |
 
-`SetParam` keys live now: `bread.base`, `bread.floor`, `bread.ceiling`, `bread.typical`, `bread.cap`,
-`car.<model>.price` (forwarded to `cars.SetModelPrice`). Added with their steps: `taxi.*` and
-`licence.taxi.price` (step 5), `upgrade.C.price`, `upgrade.B.price`, `upgrade.A.price` (step 6), `vip.*` (step 7).
+`SetParam` keys live now: `<job>.base`, `<job>.floor`, `<job>.ceiling`, `<job>.typical`, `<job>.cap`
+(job = bread, taxi), `licence.taxi.price`, `car.<model>.price` (forwarded to `cars.SetModelPrice`).
+Added with their steps: `upgrade.C.price`, `upgrade.B.price`, `upgrade.A.price` (step 6), `vip.*` (step 7).
 A pay change applies from the **next** epoch (the current epoch's rate is frozen first); cap and
 price changes apply immediately. `floor ≤ base ≤ ceiling` must hold after **every single** change:
 to raise all three, raise `ceiling` first; to lower them, lower `floor` first.
@@ -237,7 +237,7 @@ to raise all three, raise `ceiling` first; to lower them, lower `floor` first.
 1. Direct wallet call (`ERR_NOT_USER`), registered (`ERR_NOT_REGISTERED`), job exists (`ERR_BAD_JOB`).
 2. Car exists (`ERR_NOT_FOUND`) and is owned by the caller (`ERR_NOT_OWNER`); body allowed
    (`ERR_BODY_TYPE`); premium seating if needed (`ERR_PREMIUM`).
-3. Holds the licence if needed (`ERR_NO_LICENCE`, step 5).
+3. Holds the licence if needed (`ERR_NO_LICENCE`). Checked when the run is submitted.
 4. Time (`ERR_TIME`, the message says which): `startTime` is in the current epoch, or in the
    previous one with `now − startTime ≤ 900` (a "late run");
    `endTime ≤ now`; `endTime > startTime`; `now − endTime ≤ 300`; `endTime − startTime ≥ 30`;
@@ -273,22 +273,22 @@ Pay never depends on car stats: VIP pays more because its job row does.
 | `AddressOf(name string) string` | **built** | `""` if none |
 | `Now() int64` | **built** | block time |
 | `CurrentEpoch() int64` | **built** | |
-| `Player(addr address) string` | **built** (`licences` filled in step 5) | see below |
+| `Player(addr address) string` | **built** | see below |
 | `JobBoard() string` | **built** | see below |
-| `HasLicence(addr address, licence string) bool` | step 5 | |
+| `HasLicence(addr address, licence string) bool` | **built** | false for an unknown address or licence |
 | `Destination(addr address, job string, epoch, run int64) int64` | **built** | same as jobmath with the live count, to check the C# port; `ERR_BAD_JOB` |
 | `Params() string` | **built** | all tunable values as one flat JSON object: `{"bread.base":100,…,"car.van.price":300,…}` |
 | `Render(path string) string` | **built** | job rates, players, cars, supply, treasury, last 20 events |
 
 `Player` JSON:
-`{"registered":true,"address":"g1…","name":"amina","joinedAt":1765400000,"balance":0,"starterCar":"1","cars":[<car JSON>…],"licences":[],"lastJobEnd":1765398900,"jobs":{"bread":{"runs":2,"cap":6,"nextRun":2,"rate":100,"destination":5,"runsLastEpoch":4}},"epoch":980777,"epochEndsAt":1765400400,"now":1765399000}`
+`{"registered":true,"address":"g1…","name":"amina","joinedAt":1765400000,"balance":0,"starterCar":"1","cars":[<car JSON>…],"licences":["taxi"],"lastJobEnd":1765398900,"jobs":{"bread":{"runs":2,"cap":6,"nextRun":2,"rate":100,"destination":5,"runsLastEpoch":4},"taxi":{…}},"epoch":980777,"epochEndsAt":1765400400,"now":1765399000}`
 Unregistered: `{"registered":false,"address":"g1…","epoch":…,"epochEndsAt":…,"now":…}`.
 `destination` is for the next run; it is `-1` when the cap is reached. `runsLastEpoch` is also the
 next `run` value for a late run. `lastJobEnd` is the end of the latest paid run (registration time
 if none).
 
 `JobBoard` JSON:
-`{"epoch":…,"epochEndsAt":…,"now":…,"jobs":[{"id":"bread","rate":100,"rateLastEpoch":200,"cap":6,"workersThisEpoch":3,"workersLastEpoch":3,"licence":"","bodies":["van","hatch"],"premium":false,"minSeconds":30,"destinations":8,"distances":[400,550,…]}]}`
+`{"epoch":…,"epochEndsAt":…,"now":…,"jobs":[{"id":"bread","rate":100,"rateLastEpoch":200,"cap":6,"workersThisEpoch":3,"workersLastEpoch":3,"licence":"","bodies":["van","hatch"],"premium":false,"minSeconds":30,"destinations":8,"distances":[400,550,…]},{"id":"taxi","licence":"taxi","bodies":["hatch","muscle"],…}]}`
 
 Reads never write. If no transaction has happened since a boundary, reads compute what the
 settled values would be, so Unity always sees the current rate.
@@ -309,6 +309,12 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Project name still undecided; realm names are neutral.
 
 ## Changelog
+
+**v0.7 (Dec 13)** — step 5 (taxi and licence) built:
+- No function signature changes. `BuyLicence` and `HasLicence` are as planned.
+- `JobBoard` and `Player.jobs` now also list `taxi`; `Player.licences` is filled in.
+- New `SetParam` keys `taxi.*` and `licence.taxi.price` (also in `Params`; that is where Unity reads
+  the licence price).
 
 **v0.6 (Dec 13)** — late runs (Option B):
 - No function signature changes.

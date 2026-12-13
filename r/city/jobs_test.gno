@@ -79,10 +79,13 @@ func TestBreadRunPays(cur realm, t *testing.T) {
 
 	next := strconv.FormatInt(Destination(p, "bread", 700000, 1), 10)
 	uassert.True(t, strings.Contains(Player(p), `"licences":[],"lastJobEnd":`+strconv.FormatInt(s+70, 10)+
-		`,"jobs":{"bread":{"runs":1,"cap":6,"nextRun":1,"rate":200,"destination":`+next+`,"runsLastEpoch":0}},"epoch":700000,`))
+		`,"jobs":{"bread":{"runs":1,"cap":6,"nextRun":1,"rate":200,"destination":`+next+`,"runsLastEpoch":0},"taxi":{"runs":0,"cap":4,"nextRun":0,"rate":450,"destination":`+
+		strconv.FormatInt(Destination(p, "taxi", 700000, 0), 10)+`,"runsLastEpoch":0}},"epoch":700000,`))
 	uassert.Equal(t, `{"epoch":700000,"epochEndsAt":1260001800,"now":1260000075,"jobs":[{"id":"bread","rate":200,"rateLastEpoch":200,"cap":6,`+
 		`"workersThisEpoch":1,"workersLastEpoch":0,"licence":"","bodies":["van","hatch"],"premium":false,"minSeconds":30,`+
-		`"destinations":8,"distances":[400,550,700,850,1000,1200,1400,1600]}]}`, JobBoard())
+		`"destinations":8,"distances":[400,550,700,850,1000,1200,1400,1600]},`+
+		`{"id":"taxi","rate":450,"rateLastEpoch":450,"cap":4,"workersThisEpoch":0,"workersLastEpoch":0,"licence":"taxi",`+
+		`"bodies":["hatch","muscle"],"premium":false,"minSeconds":30,"destinations":6,"distances":[800,1100,1400,1800,2200,2600]}]}`, JobBoard())
 	uassert.True(t, strings.Contains(Render(""), "pay_p finished a bread run for 200 credits"))
 	uassert.True(t, strings.Contains(Render(""), "| bread | 200 | 6 | 1 | 0 |"))
 }
@@ -414,6 +417,10 @@ func TestSetParam(cur realm, t *testing.T) {
 		{"bread.typical", 1001, "ERR_LIMIT"},
 		{"bread.cap", 0, "ERR_LIMIT"},
 		{"bread.cap", 51, "ERR_LIMIT"},
+		{"licence.taxi.price", 0, "ERR_LIMIT"},
+		{"licence.taxi.price", 1000001, "ERR_LIMIT"},
+		{"licence.bus.price", 5, "ERR_BAD_PARAM"},
+		{"taxi.base", 451, "floor <= base <= ceiling"},
 		{"car.hatch.price", 0, "ERR_LIMIT"},
 		{"car.hatch.price", 1000001, "ERR_LIMIT"},
 	}
@@ -424,6 +431,7 @@ func TestSetParam(cur realm, t *testing.T) {
 	}
 	uassert.Equal(t, before, Params())
 	uassert.Equal(t, `{"bread.base":100,"bread.cap":6,"bread.ceiling":200,"bread.floor":40,"bread.typical":3,`+
+		`"licence.taxi.price":300,"taxi.base":220,"taxi.cap":4,"taxi.ceiling":450,"taxi.floor":90,"taxi.typical":3,`+
 		`"car.van.price":300,"car.hatch.price":600,"car.muscle.price":2500,"car.supercar.price":8000}`, before)
 
 	// In a new epoch that nobody has settled yet, a pay change must not touch

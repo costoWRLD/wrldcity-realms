@@ -3,6 +3,7 @@
 //   - city.gno: a wallet registers a display name once and receives the free,
 //     non-transferable D-tier starter van; player snapshot and dashboard.
 //   - jobs.gno: jobs, epochs, pay rates, caps and the checks before paying.
+//   - licences.gno: badges that unlock jobs, bought with credits.
 //   - params.gno: the economy numbers the admin may change.
 //
 // Identity always comes from cur.Previous(), which the chain fills in from the
@@ -27,6 +28,7 @@ type player struct {
 	name     string
 	joinedAt int64
 	starter  string // starter car id
+	licences []string
 
 	times runTimes // when the paid runs happened, for the overlap check
 	jobs  avl.Tree // job id -> *jobRuns
@@ -118,7 +120,7 @@ func Player(addr address) string {
 		jint("balance", credits.BalanceOf(addr)) + "," +
 		jstr("starterCar", p.starter) + "," +
 		`"cars":` + cars.CarsOf(addr) + "," +
-		`"licences":[]` + "," +
+		`"licences":` + licencesJSON(p) + "," +
 		jint("lastJobEnd", p.times.lastEnd) + "," +
 		`"jobs":` + playerJobsJSON(addr, p, epoch) + "," +
 		jint("epoch", epoch) + "," +
