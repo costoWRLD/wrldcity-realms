@@ -1,0 +1,17 @@
+{
+  "bread.base": 100,
+  "bread.cap": 6,
+  "bread.ceiling": 200,
+  "bread.floor": 40,
+  "bread.typical": 3,
+  "licence.taxi.price": 300,
+  "taxi.base": 220,
+  "taxi.cap": 4,
+  "taxi.ceiling": 450,
+  "taxi.floor": 90,
+  "taxi.typical": 3,
+  "car.van.price": 300,
+  "car.hatch.price": 600,
+  "car.muscle.price": 2500,
+  "car.supercar.price": 8000
+}

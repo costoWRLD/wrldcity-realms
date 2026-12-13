@@ -1,0 +1,21 @@
+[
+  {
+    "carId": "3",
+    "seller": "g120x937u8mgl7fpxfxwc6ld6us5sh6hyyq3cjja",
+    "sellerName": "amina",
+    "price": 300,
+    "listedAt": 1797174067,
+    "car": {
+      "id": "3",
+      "model": "hatch",
+      "body": "hatch",
+      "owner": "g120x937u8mgl7fpxfxwc6ld6us5sh6hyyq3cjja",
+      "tier": "C",
+      "maxTier": "B",
+      "transferable": true,
+      "listed": true,
+      "raceEligible": true,
+      "premiumSeating": false
+    }
+  }
+]

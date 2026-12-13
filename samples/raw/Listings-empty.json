@@ -1,0 +1,33 @@
+{
+  "expression": "market.Listings(0,50)",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "method": "abci_query",
+    "params": {
+      "path": "vm/qeval",
+      "data": "Z25vLmxhbmQvci9nMTIweDkzN3U4bWdsN2ZweGZ4d2M2bGQ2dXM1c2g2aHl5cTNjamphL21hcmtldC5MaXN0aW5ncygwLDUwKQ==",
+      "height": "0",
+      "prove": false
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "result": {
+      "response": {
+        "ResponseBase": {
+          "Error": null,
+          "Data": "KCJbXSIgc3RyaW5nKQ==",
+          "Events": null,
+          "Log": "",
+          "Info": ""
+        },
+        "Key": null,
+        "Value": null,
+        "Proof": null,
+        "Height": "0"
+      }
+    }
+  }
+}

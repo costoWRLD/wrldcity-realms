@@ -1,0 +1,33 @@
+{
+  "expression": "city.Player(\"g120x937u8mgl7fpxfxwc6ld6us5sh6hyyq3cjja\")",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "method": "abci_query",
+    "params": {
+      "path": "vm/qeval",
+      "data": "Z25vLmxhbmQvci9nMTIweDkzN3U4bWdsN2ZweGZ4d2M2bGQ2dXM1c2g2aHl5cTNjamphL2NpdHkuUGxheWVyKCJnMTIweDkzN3U4bWdsN2ZweGZ4d2M2bGQ2dXM1c2g2aHl5cTNjamphIik=",
+      "height": "0",
+      "prove": false
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "result": {
+      "response": {
+        "ResponseBase": {
+          "Error": null,
+          "Data": "KCJ7XCJyZWdpc3RlcmVkXCI6ZmFsc2UsXCJhZGRyZXNzXCI6XCJnMTIweDkzN3U4bWdsN2ZweGZ4d2M2bGQ2dXM1c2g2aHl5cTNjamphXCIsXCJlcG9jaFwiOjk5ODQyOSxcImVwb2NoRW5kc0F0XCI6MTc5NzE3NDAwMCxcIm5vd1wiOjE3OTcxNzM5Njh9IiBzdHJpbmcp",
+          "Events": null,
+          "Log": "",
+          "Info": ""
+        },
+        "Key": null,
+        "Value": null,
+        "Proof": null,
+        "Height": "0"
+      }
+    }
+  }
+}

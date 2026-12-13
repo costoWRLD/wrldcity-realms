@@ -1,0 +1,59 @@
+{
+  "registered": true,
+  "address": "g1kfaqz9866yyk9aj238lkcmz7da3t7e9tph6wms",
+  "name": "brian",
+  "joinedAt": 1797173969,
+  "balance": 500,
+  "starterCar": "2",
+  "cars": [
+    {
+      "id": "2",
+      "model": "van",
+      "body": "van",
+      "owner": "g1kfaqz9866yyk9aj238lkcmz7da3t7e9tph6wms",
+      "tier": "D",
+      "maxTier": "C",
+      "transferable": false,
+      "listed": false,
+      "raceEligible": false,
+      "premiumSeating": false
+    },
+    {
+      "id": "3",
+      "model": "hatch",
+      "body": "hatch",
+      "owner": "g1kfaqz9866yyk9aj238lkcmz7da3t7e9tph6wms",
+      "tier": "C",
+      "maxTier": "B",
+      "transferable": true,
+      "listed": false,
+      "raceEligible": true,
+      "premiumSeating": false
+    }
+  ],
+  "licences": [
+    "taxi"
+  ],
+  "lastJobEnd": 1797174157,
+  "jobs": {
+    "bread": {
+      "runs": 2,
+      "cap": 6,
+      "nextRun": 2,
+      "rate": 200,
+      "destination": 1,
+      "runsLastEpoch": 1
+    },
+    "taxi": {
+      "runs": 1,
+      "cap": 4,
+      "nextRun": 1,
+      "rate": 450,
+      "destination": 1,
+      "runsLastEpoch": 0
+    }
+  },
+  "epoch": 998430,
+  "epochEndsAt": 1797175800,
+  "now": 1797174161
+}

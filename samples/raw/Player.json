@@ -1,0 +1,33 @@
+{
+  "expression": "city.Player(\"g1kfaqz9866yyk9aj238lkcmz7da3t7e9tph6wms\")",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "method": "abci_query",
+    "params": {
+      "path": "vm/qeval",
+      "data": "Z25vLmxhbmQvci9nMTIweDkzN3U4bWdsN2ZweGZ4d2M2bGQ2dXM1c2g2aHl5cTNjamphL2NpdHkuUGxheWVyKCJnMWtmYXF6OTg2Nnl5azlhajIzOGxrY216N2RhM3Q3ZTl0cGg2d21zIik=",
+      "height": "0",
+      "prove": false
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "result": {
+      "response": {
+        "ResponseBase": {
+          "Error": null,
+          "Data": "KCJ7XCJyZWdpc3RlcmVkXCI6dHJ1ZSxcImFkZHJlc3NcIjpcImcxa2ZhcXo5ODY2eXlrOWFqMjM4bGtjbXo3ZGEzdDdlOXRwaDZ3bXNcIixcIm5hbWVcIjpcImJyaWFuXCIsXCJqb2luZWRBdFwiOjE3OTcxNzM5NjksXCJiYWxhbmNlXCI6NTAwLFwic3RhcnRlckNhclwiOlwiMlwiLFwiY2Fyc1wiOlt7XCJpZFwiOlwiMlwiLFwibW9kZWxcIjpcInZhblwiLFwiYm9keVwiOlwidmFuXCIsXCJvd25lclwiOlwiZzFrZmFxejk4NjZ5eWs5YWoyMzhsa2NtejdkYTN0N2U5dHBoNndtc1wiLFwidGllclwiOlwiRFwiLFwibWF4VGllclwiOlwiQ1wiLFwidHJhbnNmZXJhYmxlXCI6ZmFsc2UsXCJsaXN0ZWRcIjpmYWxzZSxcInJhY2VFbGlnaWJsZVwiOmZhbHNlLFwicHJlbWl1bVNlYXRpbmdcIjpmYWxzZX0se1wiaWRcIjpcIjNcIixcIm1vZGVsXCI6XCJoYXRjaFwiLFwiYm9keVwiOlwiaGF0Y2hcIixcIm93bmVyXCI6XCJnMWtmYXF6OTg2Nnl5azlhajIzOGxrY216N2RhM3Q3ZTl0cGg2d21zXCIsXCJ0aWVyXCI6XCJDXCIsXCJtYXhUaWVyXCI6XCJCXCIsXCJ0cmFuc2ZlcmFibGVcIjp0cnVlLFwibGlzdGVkXCI6ZmFsc2UsXCJyYWNlRWxpZ2libGVcIjp0cnVlLFwicHJlbWl1bVNlYXRpbmdcIjpmYWxzZX1dLFwibGljZW5jZXNcIjpbXCJ0YXhpXCJdLFwibGFzdEpvYkVuZFwiOjE3OTcxNzQxNTcsXCJqb2JzXCI6e1wiYnJlYWRcIjp7XCJydW5zXCI6MixcImNhcFwiOjYsXCJuZXh0UnVuXCI6MixcInJhdGVcIjoyMDAsXCJkZXN0aW5hdGlvblwiOjEsXCJydW5zTGFzdEVwb2NoXCI6MX0sXCJ0YXhpXCI6e1wicnVuc1wiOjEsXCJjYXBcIjo0LFwibmV4dFJ1blwiOjEsXCJyYXRlXCI6NDUwLFwiZGVzdGluYXRpb25cIjoxLFwicnVuc0xhc3RFcG9jaFwiOjB9fSxcImVwb2NoXCI6OTk4NDMwLFwiZXBvY2hFbmRzQXRcIjoxNzk3MTc1ODAwLFwibm93XCI6MTc5NzE3NDE2MX0iIHN0cmluZyk=",
+          "Events": null,
+          "Log": "",
+          "Info": ""
+        },
+        "Key": null,
+        "Value": null,
+        "Proof": null,
+        "Height": "0"
+      }
+    }
+  }
+}

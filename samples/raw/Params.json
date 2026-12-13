@@ -1,0 +1,33 @@
+{
+  "expression": "city.Params()",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "method": "abci_query",
+    "params": {
+      "path": "vm/qeval",
+      "data": "Z25vLmxhbmQvci9nMTIweDkzN3U4bWdsN2ZweGZ4d2M2bGQ2dXM1c2g2aHl5cTNjamphL2NpdHkuUGFyYW1zKCk=",
+      "height": "0",
+      "prove": false
+    }
+  },
+  "response": {
+    "jsonrpc": "2.0",
+    "id": "1",
+    "result": {
+      "response": {
+        "ResponseBase": {
+          "Error": null,
+          "Data": "KCJ7XCJicmVhZC5iYXNlXCI6MTAwLFwiYnJlYWQuY2FwXCI6NixcImJyZWFkLmNlaWxpbmdcIjoyMDAsXCJicmVhZC5mbG9vclwiOjQwLFwiYnJlYWQudHlwaWNhbFwiOjMsXCJsaWNlbmNlLnRheGkucHJpY2VcIjozMDAsXCJ0YXhpLmJhc2VcIjoyMjAsXCJ0YXhpLmNhcFwiOjQsXCJ0YXhpLmNlaWxpbmdcIjo0NTAsXCJ0YXhpLmZsb29yXCI6OTAsXCJ0YXhpLnR5cGljYWxcIjozLFwiY2FyLnZhbi5wcmljZVwiOjMwMCxcImNhci5oYXRjaC5wcmljZVwiOjYwMCxcImNhci5tdXNjbGUucHJpY2VcIjoyNTAwLFwiY2FyLnN1cGVyY2FyLnByaWNlXCI6ODAwMH0iIHN0cmluZyk=",
+          "Events": null,
+          "Log": "",
+          "Info": ""
+        },
+        "Key": null,
+        "Value": null,
+        "Proof": null,
+        "Height": "0"
+      }
+    }
+  }
+}

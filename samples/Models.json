@@ -1,0 +1,38 @@
+[
+  {
+    "id": "van",
+    "body": "van",
+    "raceEligible": false,
+    "premiumSeating": false,
+    "baseTier": "D",
+    "maxTier": "C",
+    "price": 300
+  },
+  {
+    "id": "hatch",
+    "body": "hatch",
+    "raceEligible": true,
+    "premiumSeating": false,
+    "baseTier": "C",
+    "maxTier": "B",
+    "price": 600
+  },
+  {
+    "id": "muscle",
+    "body": "muscle",
+    "raceEligible": true,
+    "premiumSeating": true,
+    "baseTier": "B",
+    "maxTier": "A",
+    "price": 2500
+  },
+  {
+    "id": "supercar",
+    "body": "supercar",
+    "raceEligible": true,
+    "premiumSeating": true,
+    "baseTier": "A",
+    "maxTier": "A",
+    "price": 8000
+  }
+]

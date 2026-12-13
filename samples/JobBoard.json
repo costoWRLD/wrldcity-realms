@@ -1,0 +1,57 @@
+{
+  "epoch": 998430,
+  "epochEndsAt": 1797175800,
+  "now": 1797174161,
+  "jobs": [
+    {
+      "id": "bread",
+      "rate": 200,
+      "rateLastEpoch": 200,
+      "cap": 6,
+      "workersThisEpoch": 2,
+      "workersLastEpoch": 0,
+      "licence": "",
+      "bodies": [
+        "van",
+        "hatch"
+      ],
+      "premium": false,
+      "minSeconds": 30,
+      "destinations": 8,
+      "distances": [
+        400,
+        550,
+        700,
+        850,
+        1000,
+        1200,
+        1400,
+        1600
+      ]
+    },
+    {
+      "id": "taxi",
+      "rate": 450,
+      "rateLastEpoch": 450,
+      "cap": 4,
+      "workersThisEpoch": 1,
+      "workersLastEpoch": 0,
+      "licence": "taxi",
+      "bodies": [
+        "hatch",
+        "muscle"
+      ],
+      "premium": false,
+      "minSeconds": 30,
+      "destinations": 6,
+      "distances": [
+        800,
+        1100,
+        1400,
+        1800,
+        2200,
+        2600
+      ]
+    }
+  ]
+}

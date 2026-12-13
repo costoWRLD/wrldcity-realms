@@ -100,3 +100,35 @@ gnodev keeps its chain in memory: stopping it resets the counter to 0.
     `testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/market"))` = a call from that realm.
 - A panic in another realm cannot be caught with `recover()`: it cancels the whole transaction.
   Test such errors with a filetest `// Error:` block, one expected failure per filetest.
+
+## Local chain with real transactions
+
+Window 1 (a new block every 2 seconds, so the chain clock keeps moving like on the testnet).
+Run it from a folder OUTSIDE this repo, otherwise gnodev preloads our packages and nothing is
+left to deploy:
+
+```powershell
+. C:\dev\gno-setup\env.ps1
+cd $env:TEMP
+gnodev local -no-watch -no-replay -empty-blocks -empty-blocks-interval 2 -home C:\dev\gno-setup\gnokey-home -add-account devkey=10000000000ugnot
+```
+
+Window 2, in this repo:
+
+```powershell
+powershell -File scripts\deploy.ps1 -Network local -Key devkey -Broadcast
+python scripts\play_local.py
+python scripts\play_local.py --late
+```
+
+## Testnet facts (checked Dec 13, 2026)
+
+- Current testnet: `onyx-1`. `https://rpc.latest.testnets.gno.land:443` always points at it.
+  Block limit 3 billion gas; our largest package needs 52 million.
+- It runs the `inert` code policy: an upload is only parked, then an approver bot type-checks it and
+  switches it on (normally within seconds). `init` runs at that moment, and the storage deposit is
+  taken then, up to the `-max-deposit` given at upload. Too low a limit means it is never approved.
+  Check with: `gnokey query vm/qpkgmeta_json -data <package path> -remote <rpc>` (`live` = ready).
+- On Dec 13 the public address often answered 502 or timed out, and some nodes were 6 minutes behind.
+- In Windows PowerShell 5.1, piping a password into gnokey can add an invisible byte-order mark in
+  front of it. `deploy.ps1` avoids this by setting the console input encoding first.

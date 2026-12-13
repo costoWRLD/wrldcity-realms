@@ -1,4 +1,4 @@
-# API.md — city ledger realms (v0.7, source of truth)
+# API.md — city ledger realms (v0.8, source of truth)
 
 Status per function: **built** (code + tests passing), or **planned** (step number from the
 build order). Signatures marked planned may still change; every change is listed in the
@@ -23,7 +23,10 @@ city-realms/
 ├── r/city/                registration, bread and taxi jobs, licences, admin params [built]; upgrades, vip
 ├── scripts/check.ps1      gno fmt + lint + test on every package (run before each commit)
 ├── scripts/sync-deps.sh   copies the standard gno packages we import into deps/ (git-ignored)
-└── scripts/deploy.ps1     (later) testnet deploy/redeploy
+├── scripts/deploy.ps1     deploys to a local gnodev chain or to the testnet
+├── scripts/play_local.py  plays the whole game with real transactions on a local chain
+├── samples/               real answers of the read functions (see samples/README.md)
+└── deployments/           (after the testnet deploy) the final addresses, one file per chain
 ```
 
 Local package paths use the namespace `dev`: `gno.land/r/dev/city` etc. For the testnet the
@@ -48,12 +51,41 @@ Deploy order: `citycfg` → `jobmath` → `credits` → `cars` → `city` → `m
 - **Writes**: one `MsgCall` signed by the player's wallet; all args are strings on the wire.
 - **Reads**: ABCI query `vm/qeval`, data `gno.land/r/<ns>/city.Player("g1…")`. The result is a
   Gno string literal like `("{\"registered\":true,…}" string)`: strip the wrapper, unquote, parse JSON.
-- **Errors**: panic messages start with a stable code, e.g. `ERR_CAP: …`.
+  Real requests and answers are in `samples/raw/`. Functions that return a number or a bool are
+  not quoted: `(1797174180 int64)`, `(true bool)`.
+- **Errors**: panic messages start with a stable code, e.g. `ERR_CAP: …`. In a read, the code is in
+  `ResponseBase.Error.value` (see `samples/raw/Error-unknown-car.json`). In a transaction, search
+  the error text for `ERR_`: the code is wrapped in a long log.
+- **Simulate first.** A refused transaction that reaches a block changes nothing but still costs its
+  whole gas fee. Simulating it first gives the same error for free.
 - **Ids**: cars `"1"`, `"2"`…; jobs `bread`, `taxi`, `vip`; licence `taxi`; tiers `D C B A`;
   bodies `van hatch muscle supercar minibus lorry truck`.
 - **Amounts**: whole credits (`int64`, 0 decimals).
 - **Time**: Unix seconds from the chain's **block time** everywhere (Go `time.Now()` inside a
-  realm returns the block time). Unity reads `city.Now()` or `now` in `JobBoard`/`Player`.
+  realm returns the block time). Unity reads `city.Now()` or `now` in `JobBoard`/`Player`. A read
+  sees the time of the last block, so it runs a few seconds behind a PC clock.
+
+### Cost of a transaction (measured on a local chain, Dec 13)
+
+Gas price 0.001 ugnot per gas, storage deposit 100 ugnot per byte. 1 GNOT = 1,000,000 ugnot.
+
+| Call | Gas used | Storage deposit |
+|---|---:|---:|
+| `Register` | 13–26 million | 1.06 GNOT for the first player, then 1.75 |
+| `CompleteJob`, first run of a job | 15–18 million | 0.30–0.40 GNOT |
+| `CompleteJob`, later runs | 15–16 million | 0.01 GNOT |
+| `BuyLicence` | 11 million | 0.05 GNOT |
+| `BuyNew` | 19 million | 0.74 GNOT |
+| `List` | 10 million | 0.31 GNOT |
+| `Delist` | 7 million | gives 0.31 GNOT back |
+| `Buy` | 21 million | gives 0.10 GNOT back |
+| `SetParam` | 10 million | 0.01 GNOT |
+| any refused call | 4–7 million | 0 |
+
+Gas rises slowly as the game gets more players and levels off (measured with 10 players: `Register`
+settled around 25 million; storage stayed at 17.5 KB). So do not hard-code the limit: simulate, then
+use 1.3 times the result, with a fee of `gas × 0.001 × 1.2` ugnot. A new player should start with
+about 5 test GNOT.
 
 ---
 
@@ -309,6 +341,9 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Project name still undecided; realm names are neutral.
 
 ## Changelog
+
+**v0.8 (Dec 13)** — checked with real transactions on a local chain:
+- No function changes. Added `samples/`, the cost table, and how errors look in a real answer.
 
 **v0.7 (Dec 13)** — step 5 (taxi and licence) built:
 - No function signature changes. `BuyLicence` and `HasLicence` are as planned.
