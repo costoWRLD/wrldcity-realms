@@ -15,6 +15,7 @@
 package market
 
 import (
+	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 	"time"
@@ -160,6 +161,10 @@ func requireUser(cur realm) address {
 	prev := cur.Previous()
 	if !prev.IsUserCall() {
 		panic("ERR_NOT_USER: must be called directly from a wallet")
+	}
+	if len(unsafe.OriginSend()) > 0 {
+		// GNOT attached to a call would be stuck in this realm forever.
+		panic("ERR_COINS: do not attach coins to this call")
 	}
 	return prev.Address()
 }

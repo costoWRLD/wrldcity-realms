@@ -1,4 +1,4 @@
-# API.md — city ledger realms (v0.8, source of truth)
+# API.md — city ledger realms (v0.9, source of truth)
 
 Status per function: **built** (code + tests passing), or **planned** (step number from the
 build order). Signatures marked planned may still change; every change is listed in the
@@ -23,7 +23,8 @@ city-realms/
 ├── r/city/                registration, bread and taxi jobs, licences, admin params [built]; upgrades, vip
 ├── scripts/check.ps1      gno fmt + lint + test on every package (run before each commit)
 ├── scripts/sync-deps.sh   copies the standard gno packages we import into deps/ (git-ignored)
-├── scripts/deploy.ps1     deploys to a local gnodev chain or to the testnet
+├── SECURITY.md            admin powers, known limits, review findings
+├── scripts/deploy.ps1     deploys to a local gnodev chain, the testnet or mainnet
 ├── scripts/play_local.py  plays the whole game with real transactions on a local chain
 ├── samples/               real answers of the read functions (see samples/README.md)
 └── deployments/           (after the testnet deploy) the final addresses, one file per chain
@@ -71,19 +72,24 @@ Gas price 0.001 ugnot per gas, storage deposit 100 ugnot per byte. 1 GNOT = 1,00
 
 | Call | Gas used | Storage deposit |
 |---|---:|---:|
-| `Register` | 13–26 million | 1.06 GNOT for the first player, then 1.75 |
-| `CompleteJob`, first run of a job | 15–18 million | 0.30–0.40 GNOT |
-| `CompleteJob`, later runs | 15–16 million | 0.01 GNOT |
-| `BuyLicence` | 11 million | 0.05 GNOT |
-| `BuyNew` | 19 million | 0.74 GNOT |
-| `List` | 10 million | 0.31 GNOT |
-| `Delist` | 7 million | gives 0.31 GNOT back |
-| `Buy` | 21 million | gives 0.10 GNOT back |
+| `Register` | 15–34 million | usually 0.87 GNOT, about 1.1 on average, 2.9 at worst |
+| `CompleteJob`, first run ever | 17 million | 0.20–0.30 GNOT |
+| `CompleteJob`, first run of another job | 18 million | 0.07 GNOT |
+| `CompleteJob`, later runs | 17 million | 0.01 GNOT |
+| `BuyLicence` | 13 million | 0.05 GNOT |
+| `BuyNew` | 20 million | 0.41 GNOT |
+| `List` | 11 million | 0.31 GNOT |
+| `Delist` | 9 million | gives 0.31 GNOT back |
+| `Buy` | 22 million | gives 0.10 GNOT back, to the buyer |
 | `SetParam` | 10 million | 0.01 GNOT |
-| any refused call | 4–7 million | 0 |
+| any refused call | 6–9 million | 0 |
 
-Gas rises slowly as the game gets more players and levels off (measured with 10 players: `Register`
-settled around 25 million; storage stayed at 17.5 KB). So do not hard-code the limit: simulate, then
+A storage deposit comes back only when stored data is deleted, and to whoever deletes it. Players and
+cars are never deleted, so treat every deposit as spent, except for `List` and then `Delist`.
+
+`Register` varies because players share storage nodes of 8 entries, and the player whose entry splits
+a full node pays for the new one (measured with 45 players). Gas also rises slowly with the number of
+players. So do not hard-code the limit: simulate, then
 use 1.3 times the result, with a fee of `gas × 0.001 × 1.2` ugnot. A new player should start with
 about 5 test GNOT.
 
@@ -341,6 +347,13 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Project name still undecided; realm names are neutral.
 
 ## Changelog
+
+**v0.9 (Dec 13)** — cheaper storage and mainnet review:
+- No function signature changes.
+- New error `ERR_COINS`: every player call to `city` and `market` refuses attached GNOT. Unity must
+  send none.
+- `cars.AddModel` emits a `ModelAdded` event.
+- `Register` stores about half as much as before; `BuyNew` and the first run of a job store less too.
 
 **v0.8 (Dec 13)** — checked with real transactions on a local chain:
 - No function changes. Added `samples/`, the cost table, and how errors look in a real answer.
