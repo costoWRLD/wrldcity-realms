@@ -257,6 +257,9 @@ func Models() string {
 	return "[" + strings.Join(parts, ",") + "]"
 }
 
+// ModelIDs returns the ids of every model, in registry order (a copy).
+func ModelIDs() []string { return append([]string{}, modelOrder...) }
+
 // TotalCars returns how many cars exist.
 func TotalCars() int64 { return nft.TotalSupply() }
 

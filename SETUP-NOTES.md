@@ -92,6 +92,10 @@ gnodev keeps its chain in memory: stopping it resets the counter to 0.
   `Fn(cross(cur), ...)` call it is meant for (setting it inside a small helper does not apply to
   the caller's next call).
   - Unit tests: `testing.SetOriginCaller(addr)` then `Fn(cross(cur), ...)` = a wallet call.
+    A shared helper that does both must take `cur realm` as its FIRST parameter and be called
+    with plain `cur` (see `submit` in r/city/jobs_test.gno).
+  - Block time: set `testing.GetContext()`'s `Time` and `SetContext` it (exact), or
+    `testing.SkipHeights(n)` (5 seconds per block). Do this before setting the caller.
   - Filetests: `testing.SetRealm(testing.NewUserRealm(addr))` = a wallet call;
     `testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/market"))` = a call from that realm.
 - A panic in another realm cannot be caught with `recover()`: it cancels the whole transaction.

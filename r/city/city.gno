@@ -1,8 +1,9 @@
-// Package city is the game's main realm: registration and (in later steps)
-// licences, jobs, epochs and upgrades.
+// Package city is the game's main realm.
 //
-// Step 1 (this file): a wallet registers a display name once and receives the
-// free, non-transferable D-tier starter van.
+//   - city.gno: a wallet registers a display name once and receives the free,
+//     non-transferable D-tier starter van; player snapshot and dashboard.
+//   - jobs.gno: jobs, epochs, pay rates, caps and the checks before paying.
+//   - params.gno: the economy numbers the admin may change.
 //
 // Identity always comes from cur.Previous(), which the chain fills in from the
 // transaction signature. Write functions also require a direct wallet call
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	cfg "gno.land/p/dev/citycfg"
+	"gno.land/p/dev/jobmath"
 	"gno.land/p/nt/avl/v0"
 	"gno.land/r/dev/cars"
 	"gno.land/r/dev/credits"
@@ -25,6 +27,9 @@ type player struct {
 	name     string
 	joinedAt int64
 	starter  string // starter car id
+
+	lastJobEnd int64    // end of the last paid run; starts at joinedAt
+	jobs       avl.Tree // job id -> *jobRuns
 }
 
 var (
@@ -58,7 +63,8 @@ func Register(cur realm, name string) string {
 	}
 
 	carID := cars.MintStarter(cross(cur), caller)
-	players.Set(caller.String(), &player{name: name, joinedAt: now(), starter: carID})
+	t := now()
+	players.Set(caller.String(), &player{name: name, joinedAt: t, lastJobEnd: t, starter: carID})
 	names.Set(name, caller)
 	logEvent(name + " joined the city and got starter van #" + carID)
 	return carID
@@ -92,17 +98,16 @@ func AddressOf(name string) string {
 func Now() int64 { return now() }
 
 // CurrentEpoch returns the current epoch number (block time / epoch length).
-func CurrentEpoch() int64 { return now() / cfg.EpochSeconds }
+func CurrentEpoch() int64 { return jobmath.EpochOf(now()) }
 
-// Player returns a snapshot of addr as JSON. Fields for jobs and licences are
-// filled in by later steps; the shape is documented in API.md.
+// Player returns a snapshot of addr as JSON. The shape is documented in API.md.
 func Player(addr address) string {
 	t := now()
-	epoch := t / cfg.EpochSeconds
+	epoch := jobmath.EpochOf(t)
 	p := getPlayer(addr)
 	if p == nil {
 		return "{" + jbool("registered", false) + "," + jstr("address", addr.String()) + "," +
-			jint("epoch", epoch) + "," + jint("epochEndsAt", (epoch+1)*cfg.EpochSeconds) + "," + jint("now", t) + "}"
+			jint("epoch", epoch) + "," + jint("epochEndsAt", jobmath.EpochEnd(epoch)) + "," + jint("now", t) + "}"
 	}
 	return "{" +
 		jbool("registered", true) + "," +
@@ -113,8 +118,10 @@ func Player(addr address) string {
 		jstr("starterCar", p.starter) + "," +
 		`"cars":` + cars.CarsOf(addr) + "," +
 		`"licences":[]` + "," +
+		jint("lastJobEnd", p.lastJobEnd) + "," +
+		`"jobs":` + playerJobsJSON(addr, p, epoch) + "," +
 		jint("epoch", epoch) + "," +
-		jint("epochEndsAt", (epoch+1)*cfg.EpochSeconds) + "," +
+		jint("epochEndsAt", jobmath.EpochEnd(epoch)) + "," +
 		jint("now", t) +
 		"}"
 }
@@ -189,21 +196,29 @@ func Render(path string) string {
 	var b strings.Builder
 	b.WriteString("# The City\n\n")
 	t := now()
-	epoch := t / cfg.EpochSeconds
+	epoch := jobmath.EpochOf(t)
 	b.WriteString("Epoch " + strconv.FormatInt(epoch, 10) + ", ends in " +
-		strconv.FormatInt((epoch+1)*cfg.EpochSeconds-t, 10) + " s.\n\n")
+		strconv.FormatInt(jobmath.EpochEnd(epoch)-t, 10) + " s.\n\n")
 	b.WriteString("| | |\n|---|---|\n")
 	b.WriteString("| Players | " + strconv.Itoa(players.Size()) + " |\n")
 	b.WriteString("| Cars | " + strconv.FormatInt(cars.TotalCars(), 10) + " |\n")
 	b.WriteString("| Credits in circulation | " + strconv.FormatInt(credits.TotalSupply(), 10) + " |\n")
 	b.WriteString("| Treasury | " + strconv.FormatInt(credits.BalanceOf(credits.Treasury()), 10) + " |\n\n")
-	b.WriteString("## Recent activity\n\n")
+	b.WriteString("## Jobs this epoch\n\n| Job | Pay per run | Runs per player | Workers now | Workers last epoch |\n|---|---|---|---|---|\n")
+	for _, def := range jobDefs {
+		st := viewJob(def.id, epoch)
+		b.WriteString("| " + def.id + " | " + strconv.FormatInt(st.rate, 10) + " | " +
+			strconv.FormatInt(param(def.id+".cap"), 10) + " | " +
+			strconv.FormatInt(st.workers, 10) + " | " + strconv.FormatInt(st.prevWorkers, 10) + " |\n")
+	}
+	b.WriteString("\n## Recent activity\n\n")
 	evs := recentEvents()
 	if len(evs) == 0 {
 		b.WriteString("Nothing yet.\n")
 	}
 	for _, e := range evs {
-		// Event text only contains validated names (a-z, 0-9, _) and numbers.
+		// Event text only contains validated names and ids (a-z, 0-9, _, .),
+		// fixed words and numbers, so it needs no escaping.
 		b.WriteString("- " + e + "\n")
 	}
 	return b.String()
