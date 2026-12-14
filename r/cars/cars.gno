@@ -14,11 +14,13 @@
 package cars
 
 import (
+	"chain"
 	"strconv"
 	"strings"
 
 	cfg "gno.land/p/dev/citycfg"
 	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/bptree/v0"
 	"gno.land/p/nt/grc721/v0"
 )
 
@@ -65,10 +67,13 @@ var (
 
 	models     avl.Tree // modelId -> *modelRec
 	modelOrder []string // registry order, for listing
-	cars       avl.Tree // carId -> *carRec
-	byOwner    avl.Tree // owner + "/" + zero-padded carId -> true
-	starterOf  avl.Tree // owner -> carId of the starter car (one per address)
 	nextID     int64    = 1
+
+	// These two grow with every player. A B+ tree packs many entries into one
+	// stored object, so each car costs its owner far less storage deposit than
+	// in an avl.Tree, which stores two objects per entry.
+	cars    = bptree.NewBPTreeN(cfg.TreeFanout) // carId -> *carRec
+	byOwner = bptree.NewBPTreeN(cfg.TreeFanout) // owner + "/" + zero-padded carId -> nil
 )
 
 func init(cur realm) {
@@ -92,13 +97,11 @@ func MintStarter(cur realm, to address) string {
 	if !to.IsValid() {
 		panic("ERR_BAD_ARG: invalid address")
 	}
-	if starterOf.Has(to.String()) {
+	if StarterOf(to) != "" {
 		panic("ERR_EXISTS: address already has a starter car")
 	}
 	m := mustModel(cfg.StarterModel)
-	id := mint(to, m, false)
-	starterOf.Set(to.String(), id)
-	return id
+	return mint(to, m, false)
 }
 
 // MintNew mints a new, transferable car of modelId for `to`, at the model's
@@ -132,7 +135,7 @@ func Transfer(cur realm, from, to address, carId string) {
 		panic("ERR_TRANSFER: " + err.Error())
 	}
 	byOwner.Remove(ownerKey(from, carId))
-	byOwner.Set(ownerKey(to, carId), true)
+	byOwner.Set(ownerKey(to, carId), nil)
 	c.Owner = to
 	c.Listed = false
 }
@@ -181,13 +184,15 @@ func SetModelPrice(cur realm, modelId string, price int64) {
 
 // AddModel registers a new car model. Admin only, as a direct wallet call.
 // body must be one of the body types; tiers are D, C, B, A with
-// baseTier <= maxTier; modelId is 1-16 characters of a-z, 0-9, _.
+// baseTier <= maxTier; modelId is 1-16 characters of a-z, 0-9, _. A model can
+// never be changed (except its price) or removed. Emits a ModelAdded event.
 func AddModel(cur realm, modelId, body string, raceEligible, premiumSeating bool, baseTier, maxTier string, price int64) {
 	requireAdmin(cur)
 	if !validID(modelId) {
 		panic("ERR_BAD_ARG: invalid model id")
 	}
 	addModel(modelId, body, raceEligible, premiumSeating, baseTier, maxTier, price)
+	chain.Emit("ModelAdded", "model", modelId, "body", body, "price", strconv.FormatInt(price, 10))
 }
 
 // ---------------------------------------------------------------------------
@@ -236,13 +241,21 @@ func Info(carId string) (owner address, body string, premium bool, tier string, 
 	return c.Owner, m.Body, m.PremiumSeating, c.Tier, c.Transferable, c.Listed
 }
 
-// StarterOf returns the id of addr's starter car, or "" if none.
+// StarterOf returns the id of addr's starter car, or "" if none. The starter
+// is the owner's only non-transferable car. It is minted at registration,
+// before a player can get any other car, so the search ends at the first one.
 func StarterOf(addr address) string {
-	v := starterOf.Get(addr.String())
-	if v == nil {
-		return ""
-	}
-	return v.(string)
+	starter := ""
+	prefix := addr.String() + "/"
+	byOwner.Iterate(prefix, prefix+"\xff", func(key string, _ any) bool {
+		id := trimID(key[len(prefix):])
+		if mustCar(id).Transferable {
+			return false
+		}
+		starter = id
+		return true
+	})
+	return starter
 }
 
 // Model returns one model as JSON.
@@ -276,7 +289,7 @@ func mint(to address, m *modelRec, transferable bool) string {
 		Tier:         m.BaseTier,
 		Transferable: transferable,
 	})
-	byOwner.Set(ownerKey(to, id), true)
+	byOwner.Set(ownerKey(to, id), nil)
 	if err := ledger.Mint(to, grc721.TokenID(id)); err != nil {
 		panic("ERR_MINT: " + err.Error())
 	}

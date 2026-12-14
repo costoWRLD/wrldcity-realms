@@ -110,8 +110,11 @@ left to deploy:
 ```powershell
 . C:\dev\gno-setup\env.ps1
 cd $env:TEMP
-gnodev local -no-watch -no-replay -empty-blocks -empty-blocks-interval 2 -home C:\dev\gno-setup\gnokey-home -add-account devkey=10000000000ugnot
+gnodev local -paths gno.land/p/nt/avl/v0,gno.land/p/nt/bptree/v0,gno.land/p/nt/grc20/v0,gno.land/p/nt/grc721/v0 -no-watch -no-replay -empty-blocks -empty-blocks-interval 2 -home C:\dev\gno-setup\gnokey-home -add-account devkey=10000000000ugnot
 ```
+
+Keep `-paths`: gnodev otherwise loads a standard package the first time it is needed and restarts the
+chain from zero at that moment, which makes a running deployment fail.
 
 Window 2, in this repo:
 
@@ -121,7 +124,20 @@ python scripts\play_local.py
 python scripts\play_local.py --late
 ```
 
+## Mainnet facts (checked Dec 13, 2026)
+
+- Chain `gnoland-1`, `https://rpc.gno.land:443`. Same prices as the testnet (100 ugnot per byte, 0.001
+  ugnot per gas), same `inert` policy, but a different approver. The contributor agreement check
+  (`r/sys/cla`) exists and is switched off. All standard packages we import are live there.
+- Approval, measured on 279 uploads under personal addresses (blocks 1,900,000 to 2,262,335, about
+  15 days): 106 approved. Approval comes about 1,030 blocks (1 hour) after the upload, or after the last
+  dependency went live. The others were still parked; the chain does not say why.
+- The deployment locks about 19.4 GNOT of storage deposit. Package code can never be deleted, so this
+  money does not come back.
+
 ## Testnet facts (checked Dec 13, 2026)
+
+- Approval takes about 10 blocks (30 seconds). 520 of 731 recent uploads were approved.
 
 - Current testnet: `onyx-1`. `https://rpc.latest.testnets.gno.land:443` always points at it.
   Block limit 3 billion gas; our largest package needs 52 million.

@@ -12,13 +12,14 @@
 package city
 
 import (
+	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 	"time"
 
 	cfg "gno.land/p/dev/citycfg"
 	"gno.land/p/dev/jobmath"
-	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/bptree/v0"
 	"gno.land/r/dev/cars"
 	"gno.land/r/dev/credits"
 )
@@ -30,13 +31,14 @@ type player struct {
 	starter  string // starter car id
 	licences []string
 
-	times runTimes // when the paid runs happened, for the overlap check
-	jobs  avl.Tree // job id -> *jobRuns
+	times runTimes  // when the paid runs happened, for the overlap check
+	jobs  []jobRuns // one record per job the player has done
 }
 
 var (
-	players avl.Tree // address -> *player
-	names   avl.Tree // name -> address
+	// B+ trees: far less storage per player than avl.Tree (see r/cars).
+	players = bptree.NewBPTreeN(cfg.TreeFanout) // address -> *player
+	names   = bptree.NewBPTreeN(cfg.TreeFanout) // name -> address
 
 	// Activity feed: a fixed-size ring of the most recent events.
 	events    [cfg.RecentEvents]string
@@ -140,6 +142,10 @@ func requireUser(cur realm) address {
 	prev := cur.Previous()
 	if !prev.IsUserCall() {
 		panic("ERR_NOT_USER: must be called directly from a wallet")
+	}
+	if len(unsafe.OriginSend()) > 0 {
+		// GNOT attached to a call would be stuck in this realm forever.
+		panic("ERR_COINS: do not attach coins to this call")
 	}
 	return prev.Address()
 }

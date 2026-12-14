@@ -1,0 +1,24 @@
+{
+    "network":  "testnet",
+    "chainId":  "onyx-1",
+    "rpc":  "https://rpc.latest.testnets.gno.land:443",
+    "version":  "test1",
+    "deployer":  "g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle",
+    "admin":  "g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle",
+    "commit":  "7a0e95104e9a5ba369873a25fc598bf172eb6360",
+    "deployedAt":  "2026-12-14T09:38:14Z",
+    "citycfg":  "gno.land/p/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/citycfg",
+    "jobmath":  "gno.land/p/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/jobmath",
+    "credits":  "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/credits",
+    "cars":  "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/cars",
+    "city":  "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/city",
+    "market":  "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/market",
+    "transactions":  [
+                         "gno.land/p/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/citycfg JQHgWTPwNI4BvLwNXk8YlqPCx8t4HfiCWxHHdmJ9rBA=",
+                         "gno.land/p/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/jobmath q06649FInszOe4OFhhHyv4BhMreYVop7L64yPgIjFLQ=",
+                         "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/credits 4SkOrWeT5lA8dLhmdz6SUjucL8eId0DvzFSbpQ7Ymxw=",
+                         "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/cars dNUd/G9mZfCwayOsSP+0iaaMy8VTlZflsgYOeoYgXiY=",
+                         "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/city mR70mIJIYPf4TaabO0UcnOiFbhVXxzJOzuBjLGSn4n8=",
+                         "gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/test1/market bKdLwyIZo3VXO68a5tNtLRNJSs2Gobg/UCK5pv9r5FA="
+                     ]
+}

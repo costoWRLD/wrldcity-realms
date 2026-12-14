@@ -46,6 +46,12 @@ const (
 	MaxSpeedMps int64 = 90
 )
 
+// TreeFanout is how many entries one node of the B+ trees in
+// r/city and r/cars holds. Bigger nodes
+// store a little less in total, but the player whose entry splits a full node
+// pays the storage deposit of the new one, so small nodes keep that bill low.
+const TreeFanout = 8
+
 // Job ids.
 const (
 	JobBread = "bread"

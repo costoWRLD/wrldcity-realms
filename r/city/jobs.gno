@@ -45,6 +45,7 @@ type jobState struct {
 // jobRuns counts one player's paid runs of one job, by the epoch each run
 // started in. Only the latest two epochs are kept, so it never grows.
 type jobRuns struct {
+	job      string
 	epoch    int64
 	runs     int64 // runs started in epoch
 	prevRuns int64 // runs started in epoch-1
@@ -56,9 +57,9 @@ func (r jobRuns) rolled(e int64) jobRuns {
 	case e:
 		return r
 	case e - 1:
-		return jobRuns{epoch: e, prevRuns: r.runs}
+		return jobRuns{job: r.job, epoch: e, prevRuns: r.runs}
 	}
-	return jobRuns{epoch: e}
+	return jobRuns{job: r.job, epoch: e}
 }
 
 // runTimes is what the overlap check needs to know about a player's paid runs
@@ -169,7 +170,7 @@ func CompleteJob(cur realm, job, carId string, run, dest, startTime, endTime, di
 		}
 		times.lastEnd = endTime
 	}
-	p.jobs.Set(job, &rec)
+	p.saveRuns(rec)
 	p.times = times
 	credits.Mint(cross(cur), caller, pay)
 	logEvent(p.name + " finished a " + job + " run for " + strconv.FormatInt(pay, 10) + " credits")
@@ -324,13 +325,25 @@ func currentRate(id string, workers int64) int64 {
 // ---------------------------------------------------------------------------
 // Helpers
 
-// runsOf returns a copy of the player's record for a job (zero if none).
+// runsOf returns a copy of the player's record for a job (empty if none).
 func (p *player) runsOf(job string) jobRuns {
-	v := p.jobs.Get(job)
-	if v == nil {
-		return jobRuns{}
+	for _, r := range p.jobs {
+		if r.job == job {
+			return r
+		}
 	}
-	return *v.(*jobRuns)
+	return jobRuns{job: job}
+}
+
+// saveRuns stores the player's record for its job.
+func (p *player) saveRuns(rec jobRuns) {
+	for i := range p.jobs {
+		if p.jobs[i].job == rec.job {
+			p.jobs[i] = rec
+			return
+		}
+	}
+	p.jobs = append(p.jobs, rec)
 }
 
 // playerJobsJSON returns the player's counters for every job this epoch.
