@@ -33,8 +33,9 @@
 #      script uploads everything at once and stops. Run the same command without
 #      -Broadcast later to see the progress; it finishes step 4 once all is live.
 #      (-Together makes the testnet work like that too, as a rehearsal.)
-#   4. Writes the final addresses to deployments\<chain id>.json (or
-#      build\local.json), for the README and the Unity client.
+#   4. Writes the final addresses to deployments\testnet.json or mainnet.json (or
+#      build\local.json), for the README and the Unity client. The file describes
+#      the latest deployment; older ones stay in the git history.
 #
 # The storage deposit is taken from the deployer when a package is APPROVED, not
 # when it is uploaded: leave the GNOT in the account until all six are live.
@@ -43,7 +44,8 @@
 # Deployed code cannot be changed. To deploy a fixed version next to the old
 # one, pass a new -Version (for example -Version v2). It starts with no players.
 #
-# The key password is asked for once and kept in memory only.
+# The key password is asked for once, only with -Broadcast, and kept in memory
+# only. A preview never asks for it.
 param(
     [Parameter(Mandatory)][ValidateSet("local", "testnet", "mainnet")][string]$Network,
     [Parameter(Mandatory)][string]$Key,
@@ -216,7 +218,7 @@ if ($commit -and $Broadcast) {
 if ($real) {
     # The exact same code must have been rehearsed on the testnet.
     $rehearsed = $null
-    foreach ($f in @(Get-ChildItem (Join-Path $root "deployments") -Filter "onyx-1*.json" -ErrorAction SilentlyContinue)) {
+    foreach ($f in @(Get-ChildItem (Join-Path $root "deployments") -Filter "testnet.json" -ErrorAction SilentlyContinue)) {
         $d = Get-Content $f.FullName -Raw | ConvertFrom-Json
         $same = git -C $root diff --name-only $d.commit -- p r ":!*_test.gno" ":!*_filetest.gno"
         if ($LASTEXITCODE -eq 0 -and -not $same) { $rehearsed = $f.Name }
@@ -278,7 +280,7 @@ if ($missing.Count -gt 0) {
     }
 }
 $pass = ""
-if ($public -and $missing.Count -gt 0) {
+if ($public -and $Broadcast -and $missing.Count -gt 0) {
     $sec = Read-Host "Password of key '$Key'" -AsSecureString
     $pass = (New-Object Net.NetworkCredential("", $sec)).Password
 }
@@ -289,6 +291,12 @@ foreach ($p in $packages) {
     $st = Get-Status $path
     if ($st -eq "live") { continue }
     Write-Host "`n$path"
+    if ($public -and -not $Broadcast -and $st -eq "absent") {
+        # A simulation needs a signature, so a preview shows the files instead.
+        $files = Get-ChildItem (Join-Path $build ($p -replace "/", "\")) -File
+        Write-Host ("  would upload {0} ({1:N0} bytes of source)" -f ($files.Name -join ", "), ($files | Measure-Object Length -Sum).Sum)
+        continue
+    }
     if ($st -ne "inert") {
         $base = @("maketx", "addpkg", "-pkgdir", (Join-Path $build ($p -replace "/", "\")), "-pkgpath", $path,
             "-chainid", $chainId, "-remote", $rpc, "-home", $KeyHome, "-insecure-password-stdin")
@@ -348,7 +356,7 @@ if ($Broadcast -and $Together) {
     }
 }
 elseif (-not $Broadcast -and -not $allLive) {
-    Write-Host "`nLook only: nothing was sent."
+    Write-Host "`nLook only: nothing was sent. The source above is at commit $($head.Substring(0, 7))."
     exit 0
 }
 
@@ -356,11 +364,12 @@ elseif (-not $Broadcast -and -not $allLive) {
 $city = "gno.land/r/$ns/city"
 $probe = Invoke-Query "vm/qeval" "$city.JobBoard()"
 if ($probe.Text -notmatch "bread") { $probe.Text; Stop-Deploy "deployed, but JobBoard() did not answer" }
-$file = if ($public) { Join-Path $root "deployments\$chainId$(if ($Version) { "-$Version" }).json" } else { Join-Path $root "build\local.json" }
+$file = if ($public) { Join-Path $root "deployments\$Network.json" } else { Join-Path $root "build\local.json" }
 New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
 $rec = [ordered]@{
-    chainId = $chainId; rpc = $rpc; deployer = $addr
+    network = $Network; chainId = $chainId; rpc = $rpc; version = $Version; deployer = $addr; admin = $addr
     commit = $(if ($commit) { $commit } else { "unknown" }); deployedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    citycfg = "gno.land/p/$ns/citycfg"; jobmath = "gno.land/p/$ns/jobmath"
     credits = "gno.land/r/$ns/credits"; cars = "gno.land/r/$ns/cars"; city = $city; market = "gno.land/r/$ns/market"
     transactions = @(if (Test-Path $txLog) { Get-Content $txLog | Where-Object { $_ -notmatch "^commit " } | ForEach-Object { "$_" } })
 }
