@@ -12,6 +12,14 @@ keys/
 **/keys/
 *.db
 data/
+secret*
+password*
+seed*
+*.armor
+*.asc
+*.p12
+*.pfx
+wallet*.json
 # Build output from deploy.ps1
 build/
 # Editor/OS
