@@ -1,4 +1,4 @@
-# API.md — city ledger realms (v0.9, source of truth)
+# API.md — city ledger realms (v1.0, source of truth, tag `freeze-1`)
 
 Status per function: **built** (code + tests passing), or **planned** (step number from the
 build order). Signatures marked planned may still change; every change is listed in the
@@ -43,7 +43,9 @@ Deploy order: `citycfg` → `jobmath` → `credits` → `cars` → `city` → `m
   call (`IsUserCall`), so another realm or a script cannot act for a player.
 - `credits` and `cars` accept writes only from an allow-list of realm paths in `citycfg`
   (`cur.Previous().PkgPath()`), e.g. only `city` may mint.
-- Admin = the deployer address `citycfg.Admin`. Admin-only: `cars.AddModel`, `city.SetParam`.
+- Admin = one wallet, `cars.Admin()`: the deployer (`citycfg.Admin`) until it hands the role over
+  in two steps (`cars.ProposeAdmin`, then `cars.AcceptAdmin` from the new wallet). Admin-only:
+  `cars.AddModel`, `cars.ProposeAdmin`, `city.SetParam`.
 - A failed check panics. A panic inside another realm cannot be caught, so the whole
   transaction is cancelled: purchases are all-or-nothing.
 
@@ -82,6 +84,7 @@ Gas price 0.001 ugnot per gas, storage deposit 100 ugnot per byte. 1 GNOT = 1,00
 | `Delist` | 9 million | gives 0.31 GNOT back |
 | `Buy` | 22 million | gives 0.10 GNOT back, to the buyer |
 | `SetParam` | 10 million | 0.01 GNOT |
+| `ProposeAdmin`, `AcceptAdmin` | 3 million | under 0.01 GNOT |
 | any refused call | 6–9 million | 0 |
 
 A storage deposit comes back only when stored data is deleted, and to whoever deletes it. Players and
@@ -128,6 +131,9 @@ Models (fixed): van D–C; hatch C–B race; muscle B–A race premium; supercar
 
 **Sanity limits for `SetParam`**: pay values 1–10 000 and floor ≤ base ≤ ceiling;
 typical 1–1 000; cap 1–50; prices 1–1 000 000.
+
+**Listing ceiling** (fixed): a player may ask at most `MaxListMultiple` = 4 times the current city price
+of the car's model: van 1200, hatch 2400, muscle 10 000, supercar 32 000 at start prices.
 
 ## 5. `p/jobmath` — pure logic shared with C# — **built**
 
@@ -215,6 +221,10 @@ transfer hook refuses any ledger-level move. Cars move only through the market.
 | `ModelPrice(modelId string) int64` | anyone | built | city sale price; `ERR_NOT_FOUND` |
 | `Render(path string) string` | gnoweb | built | models; `:car/<id>` page |
 | `AddModel(cur realm, modelId, body string, raceEligible, premiumSeating bool, baseTier, maxTier string, price int64)` | admin (direct wallet call) | built | `ERR_FORBIDDEN`, `ERR_EXISTS`, `ERR_BAD_ARG` (id 1–16 of `a-z 0-9 _`, valid body, tiers D–A with base ≤ max, price 1–1 000 000) |
+| `ModelOf(carId string) string` | anyone | built | model id; `ERR_NOT_FOUND` |
+| `Admin() address`, `PendingAdmin() address` | anyone | built | `PendingAdmin` is empty if nobody is proposed |
+| `ProposeAdmin(cur realm, newAdmin address)` | admin (direct wallet call) | built | changes nothing until accepted; replaces an earlier proposal; empty address cancels; emits `AdminProposed`. `ERR_FORBIDDEN`, `ERR_COINS`, `ERR_BAD_ARG` (invalid address, or already the admin) |
+| `AcceptAdmin(cur realm)` | the proposed wallet (direct call) | built | takes over at once; emits `AdminChanged`. `ERR_FORBIDDEN`, `ERR_COINS` |
 | `SetModelPrice(cur realm, modelId string, price int64)` | city realm (from `SetParam`) | built | `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_BAD_ARG` |
 | `MintNew(cur realm, to address, modelId string) string` | market realm | built | car id (transferable, model's base tier); `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_BAD_ARG` |
 | `Transfer(cur realm, from, to address, carId string)` | market realm | built | clears `listed`; `ERR_FORBIDDEN`, `ERR_NOT_FOUND`, `ERR_NOT_OWNER`, `ERR_NOT_TRANSFERABLE`, `ERR_BAD_ARG` (bad or same recipient) |
@@ -231,10 +241,11 @@ except `Delist`, which only needs to be the seller.
 
 | Function | Who | Fails with |
 |---|---|---|
-| `List(cur realm, carId string, price int64)` | car owner | `ERR_PRICE` (1–1 000 000), `ERR_NOT_FOUND` (no such car), `ERR_NOT_OWNER`, `ERR_NOT_TRANSFERABLE` (starter), `ERR_LISTED` |
+| `List(cur realm, carId string, price int64)` | car owner | `ERR_NOT_FOUND` (no such car), `ERR_NOT_OWNER`, `ERR_NOT_TRANSFERABLE` (starter), `ERR_LISTED`, `ERR_PRICE` (must be 1 to `MaxPrice` of the model) |
 | `Delist(cur realm, carId string)` | seller | `ERR_NOT_FOUND`, `ERR_NOT_OWNER` |
 | `Buy(cur realm, carId string, price int64)` | registered player, not the seller | `ERR_NOT_FOUND`, `ERR_SELF_BUY`, `ERR_PRICE_CHANGED`, `ERR_FUNDS` |
 | `BuyNew(cur realm, modelId string, price int64) string` | registered player | `ERR_NOT_FOUND`, `ERR_PRICE_CHANGED`, `ERR_FUNDS`; returns the new car id |
+| `MaxPrice(modelId string) int64` | anyone | highest price allowed in `List` right now: 4 × the model's city price, never above 1 000 000; `ERR_NOT_FOUND` |
 | `Listing(carId string) string` | anyone | JSON below; `ERR_NOT_FOUND` |
 | `IsListed(carId string) bool` | anyone | |
 | `ListingCount() int` | anyone | |
@@ -244,6 +255,8 @@ except `Delist`, which only needs to be the seller.
 `price` in `Buy`/`BuyNew` is the price the player saw (from `Listing` or `cars.ModelPrice`). If it
 changed in the meantime, the purchase is refused with `ERR_PRICE_CHANGED: the price is now N`
 instead of charging a different amount.
+
+The ceiling is checked in `List` only: a car listed before the admin lowers a price can still be bought.
 
 `Buy`: credits buyer → seller, car seller → buyer, listing removed, one transaction; any failure
 cancels all of it. `BuyNew`: model price buyer → treasury, then a transferable car at the model's
@@ -347,6 +360,15 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Project name still undecided; realm names are neutral.
 
 ## Changelog
+
+**v1.0 (Dec 14)** — admin handover and listing ceiling, tagged `freeze-1`:
+- **No existing signature changed.** Unity code written for v0.9 keeps working.
+- `market.List` now refuses a price above the model's ceiling, with the existing code `ERR_PRICE`. Its
+  text names the model and the limit. Other problems with the car (not yours, starter, already listed)
+  are now reported before `ERR_PRICE`.
+- New read `market.MaxPrice(modelId) int64`: use it as the limit of the price field when listing.
+- New in `cars`: `ModelOf`, `Admin`, `PendingAdmin`, `ProposeAdmin`, `AcceptAdmin`. Not needed by the game client.
+- The admin functions refuse attached GNOT too (`ERR_COINS`).
 
 **v0.9 (Dec 13)** — cheaper storage and mainnet review:
 - No function signature changes.

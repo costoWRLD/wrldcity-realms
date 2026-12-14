@@ -75,9 +75,9 @@ $root = Split-Path -Parent $PSScriptRoot
 # It must be generous on the testnet, where the deposit is taken later, when the
 # package is approved; with a ceiling that is too low the approval fails.
 $maxDeposit = 30000000
-# Measured on a local chain: all six packages store about 197,000 bytes and use
+# Measured on a local chain: all six packages store about 201,000 bytes and use
 # about 0.3 GNOT in fees (0.001 ugnot per gas).
-$totalBytes = 197000
+$totalBytes = 201000
 $real = $Network -eq "mainnet"
 $public = $Network -ne "local"
 if ($real) { $Together = $true }

@@ -183,6 +183,8 @@ def main():
     print("\n3. Amina buys a new hatch from the city and lists it")
     hatch = send(amina, "market", "BuyNew", "hatch", 600).strip('"')
     send(amina, "market", "List", amina.van, 100, expect="ERR_NOT_TRANSFERABLE", note="starter van")
+    ceiling = int(read("market", 'MaxPrice("hatch")'))
+    send(amina, "market", "List", hatch, ceiling + 1, expect="ERR_PRICE", note="above the ceiling")
     price = balance(brian) + 100
     send(amina, "market", "List", hatch, price)
     sample("Listings", "market", "Listings(0,50)")
@@ -218,7 +220,17 @@ def main():
     same("brian paid the treasury", [b - balance(brian), state()["treasury"] - t], [300, 300])
     drive([(brian, "taxi", hatch)])
 
-    print("\n7. Samples")
+    print("\n7. The admin role goes to brian and back")
+    send(brian, "cars", "AcceptAdmin", expect="ERR_FORBIDDEN", note="nothing proposed")
+    send(amina, "cars", "ProposeAdmin", brian.addr)
+    send(brian, "city", "SetParam", "bread.base", 110, expect="ERR_FORBIDDEN", note="not accepted yet")
+    send(brian, "cars", "AcceptAdmin")
+    send(amina, "city", "SetParam", "bread.base", 110, expect="ERR_FORBIDDEN", note="no longer admin")
+    send(brian, "cars", "ProposeAdmin", amina.addr)
+    send(amina, "cars", "AcceptAdmin")
+    same("admin", read("cars", "Admin()"), amina.addr)
+
+    print("\n8. Samples")
     send(amina, "city", "SetParam", "bread.base", 110)
     send(amina, "city", "SetParam", "bread.base", 100)
     sample("Player", "city", 'Player("%s")' % brian.addr)

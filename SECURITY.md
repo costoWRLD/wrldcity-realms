@@ -1,6 +1,6 @@
-# Security review (Dec 13, 2026)
+# Security review (Dec 13, 2026, updated Dec 14)
 
-A self-review of the four realms, done before any public deployment. It is not an outside audit. The
+A self-review of the four realms at tag `freeze-1`. It is not an outside audit. The
 standard packages we build on (`avl`, `bptree`) are marked "unaudited" by their authors too.
 
 ## What is at stake
@@ -12,20 +12,27 @@ standard packages we build on (`avl`, `bptree`) are marked "unaudited" by their 
 
 ## Who the admin is
 
-One wallet: the address that deploys, written into `p/citycfg` as `Admin` by the deploy script. It
-must call directly from the wallet; a call through another realm or a script is refused. It cannot
-be replaced or removed after deployment.
+One wallet, readable by anyone with `cars.Admin()`. It starts as the address that deploys, written into
+`p/citycfg` by the deploy script. It must call directly from the wallet; a call through another realm or
+a script is refused.
+
+The role can be handed over in two steps: the admin calls `cars.ProposeAdmin(newWallet)`, then the new
+wallet calls `cars.AcceptAdmin()`. Until then nothing changes, so a mistyped address is harmless. The
+old admin loses the role at once. The role cannot be given up or split.
 
 | Function | What it can change | Limits |
 |---|---|---|
 | `city.SetParam` | job pay, caps, licence price, car prices | pay at most 10,000 per run, cap at most 50 runs per epoch, prices 1 to 1,000,000; pay changes start next epoch; logged and emitted as `ParamChanged` |
 | `cars.AddModel` | adds a car model | valid body and tiers, price 1 to 1,000,000; cannot edit or remove a model; emitted as `ModelAdded` |
+| `cars.ProposeAdmin` | proposes the next admin | the proposed wallet must accept; emitted as `AdminProposed`, then `AdminChanged` |
 
 The admin **cannot** mint credits or cars for free, take or move a player's cars or credits, spend the
 treasury, rename or ban players, change the rules of a job, or change code.
 
 If the admin key is **lost**, the game keeps running with its last settings, for good. If it is
-**stolen**, the thief can flood the economy (maximum pay, cars for 1 credit) and nobody can stop them.
+**stolen**, the thief can flood the economy (maximum pay, cars for 1 credit) and can also hand the role to
+a wallet of their own, which locks the real admin out. The handover is a precaution, to move the role to a
+safer wallet in time; it is not a rescue after a theft.
 
 ## Functions other realms may call
 
@@ -41,19 +48,20 @@ address, where only the deployer can publish.
 ## Findings
 
 **Fixed in this review**
-1. *GNOT attached to a call would have been stuck forever.* `city` and `market` now refuse it
-   (`ERR_COINS`).
+1. *GNOT attached to a call would have been stuck forever.* Every function a wallet can
+   call now refuses it (`ERR_COINS`).
 2. *`AddModel` left no trace.* It now emits `ModelAdded`.
+3. *The admin could not be replaced.* Added the two-step handover above.
+4. *A car could be "sold" for up to 1,000,000 credits*, a one-step way to move any amount between a
+   person's wallets although direct transfers do not exist. A listing may now ask at most 4 times the
+   city price of the car's model. **This slows funnelling down, it does not stop it:** two wallets can
+   still pass a hatch back and forth, selling high and buying back low, for at most 2,399 credits per
+   round of four transactions, all visible in the sales feed.
 
-**Open: known limits of the design, worth a decision before mainnet**
-3. *Driving cannot be proven* (by design). A bot can claim perfect runs without playing. Caps and time
+**Open: known limits of the design**
+5. *Driving cannot be proven* (by design). A bot can claim perfect runs without playing. Caps and time
    checks limit it to 6 bread and 4 taxi runs per wallet per 30 minutes.
-4. *Credits can be funnelled between a person's wallets through the market*, although direct transfers
-   do not exist: list a hatch for 100,000 and buy it with another wallet. Each extra wallet costs about
-   1 GNOT. A ceiling on listing prices per model would limit this.
-5. *Extra wallets can push a job's pay down* for everyone next epoch, to the floor at worst (bread 40).
-6. *The admin cannot be replaced* (see above). A two-step hand-over and a way to give up the role would
-   fix it.
+6. *Extra wallets can push a job's pay down* for everyone next epoch, to the floor at worst (bread 40).
 7. *`BuyLicence` does not state the price the player saw*, unlike `Buy` and `BuyNew`. If the admin raises
    the price in the seconds before the purchase, the player pays the new price (in credits).
 8. *Names are permanent and unmoderated.* Only `a-z 0-9 _` is possible, so they cannot break a page, but

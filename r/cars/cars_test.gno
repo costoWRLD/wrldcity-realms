@@ -123,3 +123,53 @@ func TestAddModelAdminOnly(cur realm, t *testing.T) {
 }
 
 func ufmtInt(i int) string { return "case " + string(rune('0'+i)) }
+
+func TestAdminHandover(cur realm, t *testing.T) {
+	first := Admin()
+	uassert.Equal(t, cfg.Admin, first.String())
+	uassert.Equal(t, "", PendingAdmin().String())
+
+	// Nobody can accept when nothing is proposed, not even the admin.
+	for _, who := range []address{alice, first} {
+		testing.SetOriginCaller(who)
+		uassert.AbortsContains(t, cur, "ERR_FORBIDDEN", func() { AcceptAdmin(cross(cur)) })
+	}
+
+	// Only the admin can propose, and only a valid, different address.
+	testing.SetOriginCaller(alice)
+	uassert.AbortsContains(t, cur, "ERR_FORBIDDEN", func() { ProposeAdmin(cross(cur), alice) })
+	testing.SetOriginCaller(first)
+	uassert.AbortsContains(t, cur, "ERR_BAD_ARG", func() { ProposeAdmin(cross(cur), address("g1nonsense")) })
+	testing.SetOriginCaller(first)
+	uassert.AbortsContains(t, cur, "ERR_BAD_ARG", func() { ProposeAdmin(cross(cur), first) })
+
+	// A cancelled or replaced proposal cannot be accepted.
+	testing.SetOriginCaller(first)
+	ProposeAdmin(cross(cur), alice)
+	testing.SetOriginCaller(first)
+	ProposeAdmin(cross(cur), address(""))
+	testing.SetOriginCaller(alice)
+	uassert.AbortsContains(t, cur, "ERR_FORBIDDEN", func() { AcceptAdmin(cross(cur)) })
+	testing.SetOriginCaller(first)
+	ProposeAdmin(cross(cur), alice)
+	testing.SetOriginCaller(first)
+	ProposeAdmin(cross(cur), bob)
+	testing.SetOriginCaller(alice)
+	uassert.AbortsContains(t, cur, "ERR_FORBIDDEN", func() { AcceptAdmin(cross(cur)) })
+	uassert.Equal(t, first.String(), Admin().String())
+	uassert.True(t, strings.Contains(Render(""), "Proposed next admin: `"+bob.String()))
+
+	// Accept, then hand the role back.
+	testing.SetOriginCaller(bob)
+	AcceptAdmin(cross(cur))
+	uassert.Equal(t, bob.String(), Admin().String())
+	testing.SetOriginCaller(bob)
+	uassert.AbortsContains(t, cur, "ERR_FORBIDDEN", func() { AcceptAdmin(cross(cur)) }) // used up
+	testing.SetOriginCaller(first)
+	uassert.AbortsContains(t, cur, "ERR_FORBIDDEN", func() { ProposeAdmin(cross(cur), alice) })
+	testing.SetOriginCaller(bob)
+	ProposeAdmin(cross(cur), first)
+	testing.SetOriginCaller(first)
+	AcceptAdmin(cross(cur))
+	uassert.Equal(t, first.String(), Admin().String())
+}

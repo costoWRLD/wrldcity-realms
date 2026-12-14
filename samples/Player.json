@@ -2,7 +2,7 @@
   "registered": true,
   "address": "g1kfaqz9866yyk9aj238lkcmz7da3t7e9tph6wms",
   "name": "brian",
-  "joinedAt": 1797193584,
+  "joinedAt": 1797243693,
   "balance": 500,
   "starterCar": "2",
   "cars": [
@@ -34,14 +34,14 @@
   "licences": [
     "taxi"
   ],
-  "lastJobEnd": 1797193704,
+  "lastJobEnd": 1797243813,
   "jobs": {
     "bread": {
       "runs": 3,
       "cap": 6,
       "nextRun": 3,
       "rate": 200,
-      "destination": 5,
+      "destination": 7,
       "runsLastEpoch": 0
     },
     "taxi": {
@@ -49,11 +49,11 @@
       "cap": 4,
       "nextRun": 1,
       "rate": 450,
-      "destination": 4,
+      "destination": 2,
       "runsLastEpoch": 0
     }
   },
-  "epoch": 998440,
-  "epochEndsAt": 1797193800,
-  "now": 1797193707
+  "epoch": 998468,
+  "epochEndsAt": 1797244200,
+  "now": 1797243818
 }

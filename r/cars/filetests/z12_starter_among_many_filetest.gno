@@ -31,6 +31,14 @@ func main(cur realm) {
 	println(cars.CarIDsOf(bob)[:6])
 	println(cars.OwnerOf("11") == bob, cars.OwnerOf("42") == bob)
 
+	// Carol joins last and buys an older car: its id sorts before her starter.
+	carol := testutils.TestAddress("carol")
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/city"))
+	cars.MintStarter(cross(cur), carol) // 43
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/market"))
+	cars.Transfer(cross(cur), bob, carol, "4")
+	println(cars.CarIDsOf(carol), cars.StarterOf(carol))
+
 	testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/city"))
 	cars.MintStarter(cross(cur), bob)
 }
@@ -40,6 +48,7 @@ func main(cur realm) {
 // 19 23 42
 // slice[("2" string),("3" string),("4" string),("6" string),("8" string),("10" string)]
 // true true
+// slice[("4" string),("43" string)] 43
 
 // Error:
 // ERR_EXISTS: address already has a starter car

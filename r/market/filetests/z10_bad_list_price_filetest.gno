@@ -45,4 +45,4 @@ func main(cur realm) {
 }
 
 // Error:
-// ERR_PRICE: price must be between 1 and 1000000
+// ERR_PRICE: the price of a hatch must be between 1 and 2400

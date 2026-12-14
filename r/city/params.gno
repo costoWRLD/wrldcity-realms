@@ -44,9 +44,10 @@ func addJobParams(id string, base, floor, ceiling, typical, limit int64) {
 // event, which stays in the chain's history.
 func SetParam(cur realm, key string, value int64) {
 	prev := cur.Previous()
-	if !prev.IsUserCall() || prev.Address() != address(cfg.Admin) {
+	if !prev.IsUserCall() || prev.Address() != cars.Admin() {
 		panic("ERR_FORBIDDEN: admin only")
 	}
+	requireUser(cur) // also refuses attached coins
 
 	var old int64
 	if model := carPriceModel(key); model != "" {

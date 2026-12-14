@@ -15,6 +15,7 @@ package cars
 
 import (
 	"chain"
+	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 
@@ -74,6 +75,10 @@ var (
 	// in an avl.Tree, which stores two objects per entry.
 	cars    = bptree.NewBPTreeN(cfg.TreeFanout) // carId -> *carRec
 	byOwner = bptree.NewBPTreeN(cfg.TreeFanout) // owner + "/" + zero-padded carId -> nil
+
+	// The admin of the whole game. The city realm asks Admin() too.
+	admin                = address(cfg.Admin)
+	pendingAdmin address // proposed next admin, "" if none
 )
 
 func init(cur realm) {
@@ -180,7 +185,35 @@ func SetModelPrice(cur realm, modelId string, price int64) {
 }
 
 // ---------------------------------------------------------------------------
-// Admin (the deployer wallet)
+// Admin (one wallet; the deployer until it hands the role over)
+
+// ProposeAdmin starts a handover of the admin role to newAdmin. Nothing changes
+// until that wallet calls AcceptAdmin, so a mistyped address cannot lock
+// everyone out. A new proposal replaces the previous one; an empty address
+// cancels it. Admin only, as a direct wallet call.
+func ProposeAdmin(cur realm, newAdmin address) {
+	requireAdmin(cur)
+	if newAdmin != "" && !newAdmin.IsValid() {
+		panic("ERR_BAD_ARG: invalid address")
+	}
+	if newAdmin == admin {
+		panic("ERR_BAD_ARG: this wallet is already the admin")
+	}
+	pendingAdmin = newAdmin
+	chain.Emit("AdminProposed", "admin", admin.String(), "proposed", newAdmin.String())
+}
+
+// AcceptAdmin completes the handover. Only the proposed wallet may call it,
+// directly. The previous admin loses the role at once.
+func AcceptAdmin(cur realm) {
+	caller := requireUser(cur)
+	if pendingAdmin == "" || caller != pendingAdmin {
+		panic("ERR_FORBIDDEN: only the proposed admin can accept")
+	}
+	old := admin
+	admin, pendingAdmin = caller, ""
+	chain.Emit("AdminChanged", "old", old.String(), "new", caller.String())
+}
 
 // AddModel registers a new car model. Admin only, as a direct wallet call.
 // body must be one of the body types; tiers are D, C, B, A with
@@ -196,7 +229,16 @@ func AddModel(cur realm, modelId, body string, raceEligible, premiumSeating bool
 }
 
 // ---------------------------------------------------------------------------
-// Reads (anyone). All return JSON strings for the Unity client.
+// Reads (anyone)
+
+// Admin returns the wallet that holds the admin role.
+func Admin() address { return admin }
+
+// PendingAdmin returns the proposed next admin, or "" if there is none.
+func PendingAdmin() address { return pendingAdmin }
+
+// ModelOf returns the model id of a car.
+func ModelOf(carId string) string { return mustCar(carId).Model }
 
 // NextTier returns the tier carId would reach with one upgrade, or "" if it is
 // already at its model's max tier.
@@ -242,8 +284,7 @@ func Info(carId string) (owner address, body string, premium bool, tier string, 
 }
 
 // StarterOf returns the id of addr's starter car, or "" if none. The starter
-// is the owner's only non-transferable car. It is minted at registration,
-// before a player can get any other car, so the search ends at the first one.
+// is the owner's only non-transferable car.
 func StarterOf(addr address) string {
 	starter := ""
 	prefix := addr.String() + "/"
@@ -377,12 +418,24 @@ func validID(s string) bool {
 	return true
 }
 
-// requireAdmin panics unless the caller is the deployer wallet calling directly.
+// requireAdmin panics unless the caller is the admin wallet calling directly.
 func requireAdmin(cur realm) {
-	prev := cur.Previous()
-	if !prev.IsUserCall() || prev.Address() != address(cfg.Admin) {
+	if requireUser(cur) != admin {
 		panic("ERR_FORBIDDEN: admin only")
 	}
+}
+
+// requireUser returns the signing wallet, or panics if the caller is not a
+// direct wallet call or attached GNOT (it would be stuck here forever).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("ERR_FORBIDDEN: must be called directly from a wallet")
+	}
+	if len(unsafe.OriginSend()) > 0 {
+		panic("ERR_COINS: do not attach coins to this call")
+	}
+	return prev.Address()
 }
 
 func requireCaller(cur realm, allowed ...string) {
@@ -475,7 +528,10 @@ func Render(path string) string {
 		b.WriteString("| " + m.ID + " | " + m.Body + " | " + m.BaseTier + "–" + m.MaxTier + " | " +
 			yesNo(m.PremiumSeating) + " | " + yesNo(m.RaceEligible) + " | " + strconv.FormatInt(m.Price, 10) + " |\n")
 	}
-	b.WriteString("\nSee one car at `:car/<id>`.\n")
+	b.WriteString("\nSee one car at `:car/<id>`.\n\nAdmin: `" + admin.String() + "`\n")
+	if pendingAdmin != "" {
+		b.WriteString("\nProposed next admin: `" + pendingAdmin.String() + "`\n")
+	}
 	return b.String()
 }
 

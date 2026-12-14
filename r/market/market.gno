@@ -11,6 +11,9 @@
 // Buy and BuyNew take the price the player saw. If the price changed since
 // (relisted or re-priced), the purchase is refused instead of charging more.
 //
+// A listing may ask at most a few times the city price of the car's model
+// (MaxPrice), so a cheap car cannot be "sold" for a fortune.
+//
 // Identity comes from cur.Previous() and must be a direct wallet call.
 package market
 
@@ -52,12 +55,10 @@ var (
 // Writes (player-signed)
 
 // List puts carId up for sale at price credits. The caller must own the car,
-// be registered, and the car must be transferable (starter cars are not).
+// be registered, and the car must be transferable (starter cars are not). The
+// price must be between 1 and MaxPrice of the car's model at this moment.
 func List(cur realm, carId string, price int64) {
 	caller := requireRegisteredUser(cur)
-	if price < cfg.MinPrice || price > cfg.MaxListPrice {
-		panic("ERR_PRICE: price must be between 1 and " + strconv.FormatInt(cfg.MaxListPrice, 10))
-	}
 	owner, _, _, _, transferable, listed := cars.Info(carId)
 	if owner != caller {
 		panic("ERR_NOT_OWNER: you do not own car " + carId)
@@ -67,6 +68,10 @@ func List(cur realm, carId string, price int64) {
 	}
 	if listed || listings.Has(carId) {
 		panic("ERR_LISTED: car " + carId + " is already listed")
+	}
+	model := cars.ModelOf(carId)
+	if max := MaxPrice(model); price < cfg.MinPrice || price > max {
+		panic("ERR_PRICE: the price of a " + model + " must be between 1 and " + strconv.FormatInt(max, 10))
 	}
 	cars.SetListed(cross(cur), carId, true)
 	l := &listing{carID: carId, seller: caller, price: price, listedAt: now(), seq: nextSeq}
@@ -125,6 +130,16 @@ func BuyNew(cur realm, modelId string, price int64) string {
 
 // ---------------------------------------------------------------------------
 // Reads (anyone)
+
+// MaxPrice returns the highest price a player may ask for a car of modelId: a
+// multiple of the model's current city price, so it follows price changes.
+func MaxPrice(modelId string) int64 {
+	p := cars.ModelPrice(modelId) * cfg.MaxListMultiple
+	if p > cfg.MaxListPrice {
+		return cfg.MaxListPrice
+	}
+	return p
+}
 
 // Listing returns one listing as JSON, or panics with ERR_NOT_FOUND.
 func Listing(carId string) string { return listingJSON(mustListing(carId)) }

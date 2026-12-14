@@ -21,9 +21,10 @@ const (
 	CityPath    = "gno.land/r/dev/city"
 )
 
-// Admin is the deployer address: the only wallet allowed to add car models and
-// change economy parameters. The deploy script replaces it with the address of
-// the throwaway deployer key. Locally it is the gnodev test key "devkey".
+// Admin is the first admin, the deployer: the only wallet allowed to add car
+// models and change economy parameters. The deploy script replaces it with the
+// deployer's address. Locally it is the gnodev test key "devkey". The role can
+// be handed over later (cars.ProposeAdmin), so realms ask cars.Admin().
 const Admin = "g120x937u8mgl7fpxfxwc6ld6us5sh6hyyq3cjja"
 
 // ---------------------------------------------------------------------------
@@ -153,4 +154,9 @@ const (
 	MaxPrice     int64 = 1_000_000 // licence, upgrade, car and listing prices
 	MinPrice     int64 = 1
 	MaxListPrice       = MaxPrice
+
+	// A player may ask at most this many times the city price of the car's
+	// model. 4 leaves room for a profit on a fully upgraded car (a hatch costs
+	// 600 and upgrading it 1200; its ceiling is 2400).
+	MaxListMultiple int64 = 4
 )
