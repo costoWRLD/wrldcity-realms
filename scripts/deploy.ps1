@@ -222,7 +222,8 @@ if ($real) {
         $d = Get-Content $f.FullName -Raw | ConvertFrom-Json
         $same = git -C $root diff --name-only $d.commit -- p r ":!*_test.gno" ":!*_filetest.gno"
         if ($LASTEXITCODE -eq 0 -and -not $same) { $rehearsed = $f.Name }
-        if ($d.deployer -eq $addr) { Write-Host "WARNING: this key was also the testnet deployer. Use a fresh key for mainnet." -ForegroundColor Yellow }
+        # The hackathon rules ask for the same key on both chains.
+        if ($d.deployer -ne $addr) { Write-Host "WARNING: the testnet deployment used another key ($($d.deployer)). The hackathon asks for the same key on mainnet." -ForegroundColor Yellow }
     }
     if ($rehearsed) { Write-Host "Rehearsal: this exact code is on the testnet ($rehearsed)" }
     elseif ($Broadcast) { Stop-Deploy "this exact code has not been deployed to the testnet yet (no matching file in deployments\). Do that first." }
