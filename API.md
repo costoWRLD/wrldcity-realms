@@ -13,7 +13,7 @@ Onyx testnet `onyx-1` runs). Uses `p/nt/grc20/v0`, `p/nt/grc721/v0`, `p/nt/avl/v
 
 ```
 city-realms/
-├── API.md, README.md (later), SETUP-NOTES.md
+├── README.md, API.md, SETUP-NOTES.md
 ├── gnowork.toml           marks this folder as a Gno workspace (packages find each other)
 ├── p/citycfg/             fixed rules + starting economy values (one file)
 ├── p/jobmath/             epoch, price formula, destination hash; C# test vectors [step 4: built]
@@ -27,7 +27,7 @@ city-realms/
 ├── scripts/deploy.ps1     deploys to a local gnodev chain, the testnet or mainnet
 ├── scripts/play_local.py  plays the whole game with real transactions on a local chain
 ├── samples/               real answers of the read functions (see samples/README.md)
-└── deployments/           (after the testnet deploy) the final addresses, one file per chain
+└── deployments/           the live addresses, one file per network
 ```
 
 Local package paths use the namespace `dev`: `gno.land/r/dev/city` etc. For the testnet the
@@ -357,7 +357,6 @@ Activity feed: fixed ring of 20. Name index: name → address.
 - Listed cars can still do jobs but cannot be upgraded.
 - Names must already be lowercase (`Amina` is rejected, not converted).
 - Every write costs the player a little test GNOT for gas (faucet).
-- Project name still undecided; realm names are neutral.
 
 ## Changelog
 

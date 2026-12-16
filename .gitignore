@@ -28,3 +28,5 @@ build/
 Thumbs.db
 .DS_Store
 deps/
+# Private working notes
+/CL*.md
