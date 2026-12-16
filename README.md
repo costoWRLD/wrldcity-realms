@@ -116,7 +116,10 @@ another one.
 | `city` | Registration, jobs, epochs, pay, licences, economy settings. | `gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/city` |
 
 Two pure packages support them: `p/citycfg` (every rule and number in one file) and `p/jobmath` (the pay
-formula, epochs and destination hash). Every function is documented in [API.md](API.md).
+formula, epochs and destination hash).
+
+Every function is documented in [API.md](API.md), the admin's powers and the known limits in
+[SECURITY.md](SECURITY.md), and the local setup and tests in [SETUP-NOTES.md](SETUP-NOTES.md).
 
 ## Status and roadmap
 
@@ -158,121 +161,3 @@ In development: the Unity WebGL client.
 - Seasons of about six weeks that reset leaderboards, never cars, credits or licences.
 
 Crash damage, repair costs and market fees are deliberately left out until the basic economy is proven.
-
-## Test vectors
-
-The destination of a run is computed the same way by the realm and by any client:
-
-1. Build the ASCII string `address|job|epoch|run`, with plain decimal numbers.
-2. Take its SHA-256 hash.
-3. Read the first 8 bytes as an unsigned 64-bit big-endian number.
-4. The destination index is that number modulo `count`, the job's number of destinations.
-
-| # | Address | Job | Epoch | Run | Count | First 8 hash bytes | Index |
-|---|---|---|---|---|---|---|---|
-| 1 | `g1v9kxjcm9ta047h6lta047h6lta047h6lzd40gh` | bread | 998400 | 0 | 8 | `589809d252cf0eaf` | **7** |
-| 2 | `g1v9kxjcm9ta047h6lta047h6lta047h6lzd40gh` | bread | 998400 | 1 | 8 | `654d40bbb568185c` | **4** |
-| 3 | `g1v9kxjcm9ta047h6lta047h6lta047h6lzd40gh` | bread | 998401 | 0 | 8 | `99b6d8d00bbdeea2` | **2** |
-| 4 | `g1vfhkyh6lta047h6lta047h6lta047h6l03vdhu` | bread | 998400 | 0 | 8 | `5f049be5301cfc0d` | **5** |
-| 5 | `g1v9kxjcm9ta047h6lta047h6lta047h6lzd40gh` | taxi | 998400 | 0 | 6 | `34a59f4e1b4bf9df` | **5** |
-| 6 | `g1vfhkyh6lta047h6lta047h6lta047h6l03vdhu` | taxi | 998400 | 3 | 6 | `2d9f59b27b6bcf71` | **1** |
-| 7 | `g120x937u8mgl7fpxfxwc6ld6us5sh6hyyq3cjja` | vip | 998400 | 2 | 6 | `e4e73144be4bfee1` | **3** |
-| 8 | `g120x937u8mgl7fpxfxwc6ld6us5sh6hyyq3cjja` | bread | 0 | 0 | 8 | `5ac82da4e3755d0f` | **7** |
-| 9 | `g120x937u8mgl7fpxfxwc6ld6us5sh6hyyq3cjja` | taxi | 1234567890123 | 49 | 1000 | `e4bf55b7e276e5e9` | **753** |
-| 10 | `g1vfhkyh6lta047h6lta047h6lta047h6l03vdhu` | bread | 998400 | 5 | 1 | `1947ca7cedfcb8e7` | **0** |
-
-The Gno tests check the realm against this table. [API.md](API.md#5-pjobmath--pure-logic-shared-with-c--built)
-has a C# version of the function.
-
-## Run locally
-
-The scripts are written for Windows PowerShell and expect the Gno toolchain in `C:\dev\gno-setup`.
-[SETUP-NOTES.md](SETUP-NOTES.md) explains how to build it.
-
-Copy the standard packages we import, once (Git Bash):
-
-```
-bash scripts/sync-deps.sh
-```
-
-Format, lint and test every package:
-
-```powershell
-powershell -File scripts\check.ps1
-```
-
-Play the whole game with real transactions on a local chain. Start `gnodev` in one window, from a folder
-outside this repo (the exact command, with the test key it needs, is in
-[SETUP-NOTES.md](SETUP-NOTES.md#local-chain-with-real-transactions)). Then, in a second window:
-
-```powershell
-powershell -File scripts\deploy.ps1 -Network local -Key devkey -Broadcast
-python scripts\play_local.py
-```
-
-`play_local.py` registers two players, works jobs, trades a car, buys a licence, hands the admin role over
-and back, and checks every balance and owner on the way. It also confirms that invalid actions are refused.
-
-`scripts\deploy.ps1` without `-Broadcast` is always a preview: it shows what would be deployed and sends
-nothing.
-
-## Verify on-chain
-
-- **See the live state.** Open the dashboards:
-  [city](https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/city),
-  [market](https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/market),
-  [cars](https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/cars),
-  [credits](https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/credits).
-- **Read the deployed code.** Choose **Source** on any of those pages.
-- **Ask a realm a question.** Choose **Actions**, then go to the **Expression Evaluator**
-  ([city](https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/city$help#expression-evaluator),
-  [market](https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/market$help#expression-evaluator),
-  [cars](https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/cars$help#expression-evaluator)).
-  It is free and needs no wallet.
-
-| Realm | Expression | Answer |
-|---|---|---|
-| city | `Player("g1...")` | a player's name, balance, cars, licences and next runs |
-| city | `JobBoard()` | this epoch's pay, caps and rules for each job |
-| city | `Params()` | every economy number the admin can change |
-| market | `Listings(0, 10)` | the 10 newest cars for sale |
-| cars | `Models()` | every car model and its price |
-| cars | `Admin()` | the admin's address |
-
-## Repo layout
-
-```
-p/citycfg/        rules and starting numbers
-p/jobmath/        pay formula, epochs, destination hash
-r/credits/        currency realm
-r/cars/           cars realm
-r/market/         market realm
-r/city/           registration, jobs, licences
-scripts/          checks, deployment, local playthrough
-samples/          recorded answers of the read functions, for client developers
-deployments/      live addresses
-API.md            every function, its arguments and its errors
-SECURITY.md       admin powers, review findings, known limits
-SETUP-NOTES.md    toolchain setup and chain facts
-```
-
-Tests sit next to the code: `*_test.gno` for units, `filetests/` for full scenarios and refused cheats.
-
-## Security and known limits
-
-The full list is in [SECURITY.md](SECURITY.md). It is a self-review, not an outside audit.
-
-- **No GNOT is held by any realm.** Calls with GNOT attached are refused.
-- **The admin is one wallet.** It can change pay, caps and prices within fixed limits, and add car models. It
-  cannot create credits directly or take anyone's cars or credits. The two-step handover prevents mistakes;
-  it does not help once a key is stolen.
-- **Driving cannot be proven.** A script that submits believable runs can earn credits up to the caps.
-- **Extra wallets can be abused.** One person with several wallets can lower a job's pay for everyone, or pass
-  credits between them by trading cars. The price ceiling slows this down; it does not stop it.
-- **Distances are placeholders** until the city map is finished.
-- **Deployed code cannot be changed.** A fix means a new deployment without the existing players.
-- **The testnet can be reset**, which would erase all progress.
-
-## Licence
-
-[Licence: add before submission]
