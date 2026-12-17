@@ -7,12 +7,13 @@ The shared ledger (ownership, credits, prices, listings, licences and job result
 
 | | Link |
 |---|---|
+| City dashboard (mainnet) | https://gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/city |
+| Car market dashboard (mainnet) | https://gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/market |
 | City dashboard (testnet) | https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/city |
 | Car market dashboard (testnet) | https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/market |
-| Mainnet | Deploying. Links will be added here when live. |
 | Game | [Game link: add before submission] |
 
-Realm paths on the testnet (chain `onyx-1`):
+Realm paths, the same on mainnet (chain `gnoland-1`) and the testnet (chain `onyx-1`):
 
 ```
 gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/city
@@ -21,7 +22,8 @@ gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/cars
 gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/credits
 ```
 
-All addresses and transaction ids are in [deployments/testnet.json](deployments/testnet.json).
+Both networks run the same code. All addresses and transaction ids are in
+[deployments/mainnet.json](deployments/mainnet.json) and [deployments/testnet.json](deployments/testnet.json).
 
 ## Vision
 
@@ -49,10 +51,10 @@ your car.
 ## How to play
 
 The Unity WebGL client is in development; controls and screenshots will be added. The realms behind every
-step below are live on the testnet.
+step below are live on mainnet and the testnet.
 
 1. **Connect your wallet.** Install [Adena](https://adena.app) and get free test GNOT from the
-   [faucet](https://faucet.gno.land). Have about 5 test GNOT to start with.
+   [faucet](https://faucet.gno.land). Have about 5 GNOT to start with. Playing on mainnet uses real GNOT.
 2. **Register a name.** 3 to 16 characters: `a-z`, `0-9` and `_`. Names are unique and permanent. You pay a
    one-time storage cost, usually about 1-2 GNOT and in rare cases up to about 3, because your player
    record is stored on the chain.
@@ -123,7 +125,7 @@ Every function is documented in [API.md](API.md), the admin's powers and the kno
 
 ## Status and roadmap
 
-### Live today on the testnet
+### Live today on mainnet and the testnet
 
 - Registration with a unique name and a free starter van that cannot be sold.
 - The city dealership: buy a new van, hatch, muscle car or supercar.
