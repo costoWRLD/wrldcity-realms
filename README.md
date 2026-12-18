@@ -11,7 +11,8 @@ The shared ledger (ownership, credits, prices, listings, licences and job result
 | Car market dashboard (mainnet) | https://gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/market |
 | City dashboard (testnet) | https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/city |
 | Car market dashboard (testnet) | https://onyx.testnets.gno.land/r/g1t02zvwqyd735g5dgkgv7crhptjerud33udfnle/wrldcity/market |
-| Game | [Game link: add before submission] |
+| Play the game (mainnet) | https://costowrld.github.io/wrld-city-play/ |
+| Demo video | https://youtu.be/2R5IUspTMms |
 
 Realm paths, the same on mainnet (chain `gnoland-1`) and the testnet (chain `onyx-1`):
 
@@ -50,11 +51,12 @@ your car.
 
 ## How to play
 
-The Unity WebGL client is in development; controls and screenshots will be added. The realms behind every
-step below are live on mainnet and the testnet.
+Play in your browser at **https://costowrld.github.io/wrld-city-play/**. The Unity WebGL game connects to
+Gno.land mainnet through the Adena wallet: every registration and paid delivery is a real transaction.
 
-1. **Connect your wallet.** Install [Adena](https://adena.app) and get free test GNOT from the
-   [faucet](https://faucet.gno.land). Have about 5 GNOT to start with. Playing on mainnet uses real GNOT.
+1. **Connect your wallet.** Install [Adena](https://adena.app) and switch it to Gno.land mainnet
+   (`gnoland-1`). Have about 5 GNOT to start with: mainnet GNOT is real. (The same realms run on the
+   testnet, where GNOT is free from the [faucet](https://faucet.gno.land).)
 2. **Register a name.** 3 to 16 characters: `a-z`, `0-9` and `_`. Names are unique and permanent. You pay a
    one-time storage cost, usually about 1-2 GNOT and in rare cases up to about 3, because your player
    record is stored on the chain.
@@ -136,7 +138,8 @@ Every function is documented in [API.md](API.md), the admin's powers and the kno
   admin handover.
 - Dashboards for all four realms.
 
-In development: the Unity WebGL client.
+The Unity WebGL game is live and connects to mainnet: players register, drive bread deliveries and are
+paid in City Credits through the Adena wallet.
 
 ### Planned, not built
 
